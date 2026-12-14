@@ -79,3 +79,4 @@ Para soportar salas por código, edición simultánea de ciudades en tiempo real
 - [ ] **Porcentaje de defensa del país** (cálculo y visualización en tiempo real).
 - [ ] **Resolución de daños** (ciudades destruidas/afectadas en mapa y panel del Game Master).
 - [ ] **Definición final del motor gráfico del mapa** (Voronoi SVG vs. Blender/Three.js).
+- [ ] **Blender 3D — Ciudades Petroleras:** Probar a modelar en Blender el diseño detallado de las ciudades petroleras (`🛢️`).
