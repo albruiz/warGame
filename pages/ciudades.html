@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Ciudades</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        body { padding: 2rem; align-items: flex-start; justify-content: flex-start; min-height: 100vh; overflow-y: auto;}
+        body { display: block !important; }
+
+        .tabs { display: flex; gap: 1rem; margin-bottom: 1.5rem; width: 100%; max-width: 900px; margin: 0 auto 1.5rem; flex-wrap: wrap; }
+        .tab-btn { background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); color: var(--text-muted); padding: 0.8rem 1.5rem; border-radius: 12px; cursor: pointer; font-weight: 600; transition: all 0.2s; font-size: 1.1rem; }
+        .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary-hover); }
+        .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.1); }
+        
+        .table-container { background: var(--glass-bg); border: 1px solid var(--glass-border); backdrop-filter: blur(16px); border-radius: 16px; padding: 2rem; width: 100%; max-width: 900px; margin: auto; display: none; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        .table-container.active { display: block; }
+        
+        table { width: 100%; border-collapse: collapse; color: var(--text-main); }
+        th { text-align: left; padding: 1rem; color: var(--text-muted); border-bottom: 2px solid var(--glass-border); text-transform: uppercase; font-size: 0.9rem; }
+        td { padding: 0.8rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        td input[type="text"] { width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--glass-border); color: var(--text-main); padding: 0.6rem; border-radius: 8px; outline: none; transition: all 0.2s; font-family: inherit; }
+        td select { width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--glass-border); color: var(--text-main); padding: 0.6rem; border-radius: 8px; outline: none; cursor: pointer; font-family: inherit; }
+        td input[type="number"] { width: 80px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--glass-border); color: var(--text-main); padding: 0.6rem; border-radius: 8px; outline: none; text-align: center; }
+        td input:focus, td select:focus { border-color: var(--primary); background: rgba(255, 255, 255, 0.1); }
+        td select option { background: var(--bg-color); color: white; }
+
+        .status-select { font-weight: bold; }
+        .status-ok { color: #22c55e; }
+        .status-nok { color: #ef4444; }
+        
+        .accept-btn { background: var(--primary); color: white; border: none; padding: 1rem 2rem; border-radius: 12px; font-weight: 800; font-size: 1.1rem; cursor: pointer; transition: all 0.2s; }
+        .accept-btn:hover { background: var(--primary-hover); transform: translateY(-2px); box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.39); }
+        .reset-player-btn { background: #ef4444; color: white; border: none; padding: 1rem 1.5rem; border-radius: 12px; font-weight: 800; font-size: 1rem; cursor: pointer; transition: all 0.2s; }
+        .reset-player-btn:hover { background: #dc2626; transform: translateY(-2px); box-shadow: 0 4px 14px 0 rgba(239, 68, 68, 0.39); }
+    </style>
+</head>
+<body>
+    <div class="bg-shape bg-shape-1"></div>
+    <div class="bg-shape bg-shape-2"></div>
+
+    <div style="width: 100%; max-width: 900px; margin: auto;">
+        <h1 style="text-align: center; margin-bottom: 0.5rem; margin-top: 2rem;">Registro Individual de Jugadores</h1>
+        <p class="subtitle" style="text-align: center; margin-bottom: 2rem;">Los cambios se guardan y sincronizan automáticamente</p>
+        
+        <div class="timers-container" style="position: relative; top: 0; left: 0; transform: none; margin: 0 auto 2rem; width: 100%; justify-content: center; flex-wrap: wrap;">
+            <!-- Round -->
+            <div class="timer-box round-box">
+                <div class="timer-label" style="color: #f59e0b;">Ronda Actual</div>
+                <div class="timer-display" id="round-display" style="color: #f59e0b;">1</div>
+                <div class="timer-controls">
+                    <button class="timer-btn" id="round-minus" style="font-size: 1.2rem;">-</button>
+                    <button class="timer-btn play" id="round-plus" style="background: #f59e0b; font-size: 1.2rem;">+</button>
+                </div>
+            </div>
+
+            <div class="timer-box">
+                <div class="timer-label">Fase Corta</div>
+                <div class="timer-display" id="timer-1-display">00:30</div>
+                <div class="timer-controls">
+                    <button class="timer-btn play" id="timer-1-start">Comenzar</button>
+                    <button class="timer-btn reset" id="timer-1-reset">↺</button>
+                </div>
+            </div>
+            
+            <div class="timer-box highlight-timer">
+                <div class="timer-label" style="color: var(--primary);">Fase Media</div>
+                <div class="timer-display" id="timer-2-display">02:00</div>
+                <div class="timer-controls">
+                    <button class="timer-btn play" id="timer-2-start">Comenzar</button>
+                    <button class="timer-btn reset" id="timer-2-reset">↺</button>
+                </div>
+            </div>
+
+            <div class="timer-box" style="border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 10px 30px rgba(16, 185, 129, 0.1);">
+                <div class="timer-label" style="color: #10b981;">Fase Larga</div>
+                <div class="timer-display" id="timer-3-display">05:00</div>
+                <div class="timer-controls">
+                    <button class="timer-btn play" id="timer-3-start" style="background: #10b981;">Comenzar</button>
+                    <button class="timer-btn reset" id="timer-3-reset">↺</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="width: 100%; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.1);">
+            <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 1.2rem;">
+                <h3 style="color: #ef4444; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                    Reserva Principal de Misiles
+                </h3>
+            </div>
+            <div id="missiles-stock-container" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; width: 100%;">
+                <!-- Inject dynamically -->
+            </div>
+        </div>
+
+        <div id="tabs-container" class="tabs"></div>
+        <div id="tables-container"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Load global state
+            let state = JSON.parse(localStorage.getItem('wargame_save'));
+            if (!state || !state.players) {
+                state = { players: ['Jugador 1', 'Jugador 2'], cities: [] };
+            }
+            const players = state.players;
+            
+            // Fix cities array if corrupt or missing
+            if (!state.cities || state.cities.length !== players.length) {
+                state.cities = players.map(() => Array.from({length: 25}, () => ({name: '', type: '', missiles: 0, status: 'Ok'})));
+                localStorage.setItem('wargame_save', JSON.stringify(state));
+            }
+            
+            // Fix missileStock if missing
+            if (!state.missileStock || state.missileStock.length !== players.length) {
+                state.missileStock = Array(players.length).fill(0);
+                localStorage.setItem('wargame_save', JSON.stringify(state));
+            }
+
+            const tabsContainer = document.getElementById('tabs-container');
+            const tablesContainer = document.getElementById('tables-container');
+            
+            const cityTypes = [
+                { id: 'agrarias', label: 'Agraria' },
+                { id: 'industriales', label: 'Industrial' },
+                { id: 'urbanas', label: 'Urbana' },
+                { id: 'tecnologicas', label: 'Tecnológica' },
+                { id: 'petroleras', label: 'Petrolera' }
+            ];
+
+            const missileStockContainer = document.getElementById('missiles-stock-container');
+            function renderMissileStock() {
+                if (!missileStockContainer) return;
+                missileStockContainer.innerHTML = '';
+                const currentState = JSON.parse(localStorage.getItem('wargame_save'));
+                if (!currentState || !currentState.missileStock) return;
+                
+                players.forEach((p, i) => {
+                    const currentStock = currentState.missileStock[i] || 0;
+                    let assigned = 0;
+                    if (currentState.cities[i]) {
+                        currentState.cities[i].forEach(city => {
+                            assigned += (parseInt(city.missiles) || 0);
+                        });
+                    }
+                    const unassigned = currentStock - assigned;
+                    
+                    const ds = document.createElement('div');
+                    ds.style.background = 'rgba(0,0,0,0.3)';
+                    ds.style.padding = '0.5rem';
+                    ds.style.borderRadius = '8px';
+                    ds.style.textAlign = 'center';
+                    ds.style.flex = '0 0 auto';
+                    ds.style.width = '145px';
+                    ds.innerHTML = `
+                        <div style="font-size: 0.8rem; font-weight: bold; color: var(--text-main); margin-bottom: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${p}">${p}</div>
+                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 0.2rem; border-radius: 6px;">
+                                <span style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Totales</span>
+                                <div style="display: flex; align-items: center; gap: 0.3rem;">
+                                    <button class="stock-btn stock-minus" data-pid="${i}" style="background: rgba(255,255,255,0.1); border:none; color:white; width:20px; height:20px; border-radius:4px; cursor:pointer; display: flex; justify-content: center; align-items: center;">-</button>
+                                    <span style="font-weight: 800; color: white; width: 18px; text-align: center;">${currentStock}</span>
+                                    <button class="stock-btn stock-plus" data-pid="${i}" style="background: #ef4444; border:none; color:white; width:20px; height:20px; border-radius:4px; cursor:pointer; display: flex; justify-content: center; align-items: center;">+</button>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.2rem; width: 100%;">
+                                <button class="stock-btn stock-ind" data-pid="${i}" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #ef4444; font-size: 0.65rem; font-weight: bold; border-radius: 4px; padding: 0.2rem; cursor: pointer; display: flex; justify-content: center; align-items: center; flex: 1; transition: all 0.2s;">+ Industriales</button>
+                                <button class="stock-btn stock-two" data-pid="${i}" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #ef4444; font-size: 0.65rem; font-weight: bold; border-radius: 4px; padding: 0.2rem; cursor: pointer; display: flex; justify-content: center; align-items: center; flex: 1; transition: all 0.2s;">+ 2</button>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 0.2rem;">
+                                <span style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Libres</span>
+                                <span style="font-weight: 800; font-size: 1rem; color: ${unassigned < 0 ? '#ef4444' : '#10b981'};">${unassigned}</span>
+                            </div>
+                        </div>
+                    `;
+                    missileStockContainer.appendChild(ds);
+                });
+            }
+            renderMissileStock();
+
+            if (missileStockContainer) {
+                missileStockContainer.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.stock-btn');
+                    if (btn) {
+                        const pIndex = parseInt(btn.dataset.pid);
+                        const isPlus = btn.classList.contains('stock-plus');
+                        const isMinus = btn.classList.contains('stock-minus');
+                        const isInd = btn.classList.contains('stock-ind');
+                        const isTwo = btn.classList.contains('stock-two');
+                        const currentState = JSON.parse(localStorage.getItem('wargame_save'));
+                        if (!currentState) return;
+
+                        if (!currentState.missileStock) currentState.missileStock = [];
+                        while (currentState.missileStock.length < currentState.players.length) currentState.missileStock.push(0);
+
+                        if (isPlus) {
+                            currentState.missileStock[pIndex] = (currentState.missileStock[pIndex] || 0) + 1;
+                        } else if (isMinus) {
+                            if ((currentState.missileStock[pIndex] || 0) > 0) currentState.missileStock[pIndex]--;
+                        } else if (isTwo) {
+                            currentState.missileStock[pIndex] = (currentState.missileStock[pIndex] || 0) + 2;
+                        } else if (isInd) {
+                            let indCount = 0;
+                            if (currentState.cities && currentState.cities[pIndex]) {
+                                currentState.cities[pIndex].forEach(city => {
+                                    if (city.type === 'industriales' && city.status === 'Ok') indCount++;
+                                });
+                            }
+                            currentState.missileStock[pIndex] = (currentState.missileStock[pIndex] || 0) + indCount;
+                        }
+                        
+                        localStorage.setItem('wargame_save', JSON.stringify(currentState));
+                        renderMissileStock();
+                    }
+                });
+            }
+
+
+
+            players.forEach((player, pIndex) => {
+                const playerCities = state.cities[pIndex] || Array.from({length: 25}, () => ({name: '', type: '', missiles: 0, status: 'Ok'}));
+
+                const tab = document.createElement('button');
+                tab.className = `tab-btn ${pIndex === 0 ? 'active' : ''}`;
+                tab.textContent = player;
+                tab.dataset.target = `player-${pIndex}`;
+                tabsContainer.appendChild(tab);
+
+                const tContainer = document.createElement('div');
+                tContainer.className = `table-container ${pIndex === 0 ? 'active' : ''}`;
+                tContainer.id = `player-${pIndex}`;
+
+                let tbodyHtml = '';
+                for(let i=0; i<25; i++) {
+                    const c = playerCities[i] || {name: '', type: '', missiles: 0, status: 'Ok'};
+                    let typeOptions = cityTypes.map(t => `<option value="${t.id}" ${c.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('');
+                    
+                    tbodyHtml += `
+                        <tr data-row="${i}">
+                            <td style="color: var(--text-muted); font-weight: bold; text-align: center;">${i+1}</td>
+                            <td><input type="text" class="city-name" placeholder="Nombre..." value="${c.name || ''}"></td>
+                            <td>
+                                <select class="city-type">
+                                    <option value="" disabled ${!c.type ? 'selected' : ''}>Tipo</option>
+                                    ${typeOptions}
+                                </select>
+                            </td>
+                            <td style="text-align: center;"><input type="number" class="city-missiles" min="0" value="${c.missiles || 0}"></td>
+                            <td>
+                                <select class="city-status ${c.status === 'Ok' ? 'status-ok' : 'status-nok'}">
+                                    <option value="Ok" class="status-ok" ${c.status === 'Ok' ? 'selected' : ''}>✔ Ok</option>
+                                    <option value="No Ok" class="status-nok" ${c.status === 'No Ok' ? 'selected' : ''}>✖ No Ok</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                tContainer.innerHTML = `
+                    <h2 style="margin-bottom: 1rem; color: var(--primary);">${player}</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th width="5%">#</th>
+                                <th width="35%">Nombre</th>
+                                <th width="25%">Tipo</th>
+                                <th width="15%">Misiles</th>
+                                <th width="20%">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tbodyHtml}</tbody>
+                    </table>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 12px; border: 1px solid var(--glass-border); gap: 1rem;">
+                        <button class="reset-player-btn" type="button">Limpiar Todo</button>
+                        <button class="accept-btn" style="flex: 1;">Actualizar Scoreboard (Forzar)</button>
+                        
+                        <div class="roulette-section" style="margin-top: 0;">
+                            <div class="roulette-container">
+                                <div class="roulette-pointer"></div>
+                                <div class="roulette-wheel"></div>
+                            </div>
+                            <div class="roulette-actions">
+                                <button class="btn-spin" type="button" style="padding: 0.6rem 1rem;">Tirar Ruleta</button>
+                                <div class="roulette-result" style="color: var(--text-main); font-size: 1.1rem;">-</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                tablesContainer.appendChild(tContainer);
+            });
+
+            // Tab switching
+            const allTabs = document.querySelectorAll('.tab-btn');
+            const allTables = document.querySelectorAll('.table-container');
+
+            allTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    allTabs.forEach(t => t.classList.remove('active'));
+                    allTables.forEach(tc => tc.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(tab.dataset.target).classList.add('active');
+                });
+            });
+
+            function syncPlayerState(pIndex) {
+                const container = document.getElementById(`player-${pIndex}`);
+                const rows = container.querySelectorAll('tbody tr');
+                
+                // Get latest state
+                let updatedState = JSON.parse(localStorage.getItem('wargame_save'));
+                if (!updatedState) return;
+
+                const pCities = updatedState.cities[pIndex];
+                
+                rows.forEach((tr, rIndex) => {
+                    pCities[rIndex].name = tr.querySelector('.city-name').value.trim();
+                    pCities[rIndex].type = tr.querySelector('.city-type').value || '';
+                    pCities[rIndex].missiles = parseInt(tr.querySelector('.city-missiles').value) || 0;
+                    pCities[rIndex].status = tr.querySelector('.city-status').value;
+                });
+                
+                // Save back to emit storage event to script.js
+                // We add a timestamp so it always triggers storage event even if contents look similar
+                updatedState._timestamp = Date.now();
+                localStorage.setItem('wargame_save', JSON.stringify(updatedState));
+                renderMissileStock();
+            }
+
+            const playerRotations = new Array(players.length).fill(0);
+
+            document.querySelectorAll('.table-container').forEach((container, pIndex) => {
+                const tbody = container.querySelector('tbody');
+                const btn = container.querySelector('.accept-btn');
+                const resetBtn = container.querySelector('.reset-player-btn');
+
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        if(confirm('¿Estás seguro de que quieres limpiar TODAS las ciudades para este jugador?')) {
+                            const rows = container.querySelectorAll('tbody tr');
+                            rows.forEach(tr => {
+                                tr.querySelector('.city-name').value = '';
+                                tr.querySelector('.city-type').value = '';
+                                tr.querySelector('.city-missiles').value = '0';
+                                const statusSelect = tr.querySelector('.city-status');
+                                statusSelect.value = 'Ok';
+                                statusSelect.className = 'city-status status-ok';
+                            });
+                            syncPlayerState(pIndex);
+                            updateLocalWheel();
+                        }
+                    });
+                }
+
+                btn.addEventListener('click', () => {
+                    syncPlayerState(pIndex);
+                    btn.textContent = '¡Sincronizado!';
+                    btn.style.background = '#22c55e';
+                    setTimeout(() => {
+                        btn.textContent = 'Actualizar Scoreboard (Forzar)';
+                        btn.style.background = '';
+                    }, 2000);
+                });
+
+                tbody.addEventListener('input', () => syncPlayerState(pIndex));
+                tbody.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('city-status')) {
+                        const newVal = e.target.value;
+                        e.target.className = `city-status ${newVal === 'Ok' ? 'status-ok' : 'status-nok'}`;
+                    }
+                    syncPlayerState(pIndex);
+                });
+
+                // Roulette Logic
+                const wheel = container.querySelector('.roulette-wheel');
+                const btnSpin = container.querySelector('.btn-spin');
+                const resultEl = container.querySelector('.roulette-result');
+
+                function updateLocalWheel() {
+                    const techCount = Array.from(tbody.querySelectorAll('tr')).filter(tr => {
+                        const typeSelect = tr.querySelector('.city-type').value;
+                        const status = tr.querySelector('.city-status').value;
+                        return typeSelect === 'tecnologicas' && status === 'Ok';
+                    }).length;
+                    
+                    let greenPct = 25;
+                    if (techCount >= 3) greenPct = 75;
+                    else if (techCount === 2) greenPct = 50;
+                    else if (techCount === 1) greenPct = 25;
+                    wheel.style.setProperty('--green-pct', greenPct + '%');
+                    return greenPct;
+                }
+
+                tbody.addEventListener('input', updateLocalWheel);
+                tbody.addEventListener('change', updateLocalWheel);
+                updateLocalWheel(); // initial call
+
+                btnSpin.addEventListener('click', () => {
+                    const greenPct = updateLocalWheel();
+                    const rand = Math.floor(Math.random() * 100) + 1;
+                    const resultColor = rand <= greenPct ? 'verde' : 'rojo';
+                    
+                    const spins = 5;
+                    const targetRotation = 360 - (rand * 3.6);
+                    playerRotations[pIndex] += (360 * spins) + (targetRotation - (playerRotations[pIndex] % 360));
+                    
+                    wheel.style.transform = `rotate(${playerRotations[pIndex]}deg)`;
+                    
+                    resultEl.textContent = 'Girando...';
+                    resultEl.className = 'roulette-result';
+                    btnSpin.disabled = true;
+                    
+                    setTimeout(() => {
+                        resultEl.textContent = `${rand} - ${resultColor.toUpperCase()}`;
+                        resultEl.className = `roulette-result ${resultColor === 'verde' ? 'result-green' : 'result-red'}`;
+                        btnSpin.disabled = false;
+                    }, 3000);
+
+                    // Broadcast roulette trigger perfectly
+                    const spinData = {
+                        action: 'spin_roulette',
+                        playerIndex: pIndex,
+                        rand: rand,
+                        _timestamp: Date.now()
+                    };
+                    localStorage.setItem('wargame_roulette_event', JSON.stringify(spinData));
+                });
+            });
+            
+            // Force general sync on load to be perfectly ready
+            players.forEach((_, pIndex) => syncPlayerState(pIndex));
+
+            // Sync Timers logic
+            window.addEventListener('storage', (event) => {
+                if (event.key === 'wargame_timer_sync' && event.newValue) {
+                    try {
+                        const data = JSON.parse(event.newValue);
+                        const displayEl = document.getElementById(data.id);
+                        if (displayEl) {
+                            const mins = Math.floor(data.remaining / 60);
+                            const secs = data.remaining % 60;
+                            displayEl.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                            if (data.remaining <= 10 && data.remaining > 0) {
+                                displayEl.parentElement.classList.add('danger');
+                            } else {
+                                displayEl.parentElement.classList.remove('danger');
+                            }
+                            
+                            const startBtn = displayEl.parentElement.querySelector('.play');
+                            if (startBtn && startBtn.id !== 'round-plus') {
+                                startBtn.textContent = data.isRunning ? 'Pausar' : 'Comenzar';
+                            }
+                        }
+                    } catch(e){}
+                }
+                
+                if (event.key === 'wargame_save' && event.newValue) {
+                    try {
+                        const s = JSON.parse(event.newValue);
+                        if (s && s.round) {
+                            const roundDisp = document.getElementById('round-display');
+                            if (roundDisp) roundDisp.textContent = s.round;
+                        }
+                        if (s && s.missileStock) {
+                            renderMissileStock();
+                        }
+                    } catch(e){}
+                }
+
+                if (event.key === 'wargame_round_sync' && event.newValue) {
+                    try {
+                        const data = JSON.parse(event.newValue);
+                        const roundDisp = document.getElementById('round-display');
+                        if (roundDisp && data.val !== undefined) roundDisp.textContent = data.val;
+                    } catch(e){}
+                }
+            });
+            
+            ['timer-1', 'timer-2', 'timer-3'].forEach(target => {
+                const startBtn = document.getElementById(`${target}-start`);
+                const resetBtn = document.getElementById(`${target}-reset`);
+                
+                if (startBtn) {
+                    startBtn.addEventListener('click', () => {
+                        localStorage.setItem('wargame_timer_cmd', JSON.stringify({
+                            target: target, action: 'toggle', _timestamp: Date.now()
+                        }));
+                    });
+                }
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        localStorage.setItem('wargame_timer_cmd', JSON.stringify({
+                            target: target, action: 'reset', _timestamp: Date.now()
+                        }));
+                    });
+                }
+            });
+
+            const rm = document.getElementById('round-minus');
+            const rp = document.getElementById('round-plus');
+            if (rm) rm.addEventListener('click', () => {
+                localStorage.setItem('wargame_round_cmd', JSON.stringify({action: 'minus', _timestamp: Date.now()}));
+            });
+            if (rp) rp.addEventListener('click', () => {
+                localStorage.setItem('wargame_round_cmd', JSON.stringify({action: 'plus', _timestamp: Date.now()}));
+            });
+
+            // Initial UI state for round
+            if (state && state.round) {
+                const roundDisp = document.getElementById('round-display');
+                if (roundDisp) roundDisp.textContent = state.round;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WarGame Scoreboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <!-- Background animations -->
+    <div class="bg-shape bg-shape-1"></div>
+    <div class="bg-shape bg-shape-2"></div>
+
+    <div id="app">
+        <!-- Setup Screen -->
+        <section id="setup-screen" class="screen view-active">
+            <div class="glass-card">
+                <h1>Configuración de Partida</h1>
+                <p class="subtitle">Introduce el número de jugadores para comenzar</p>
+                
+                <div class="input-group">
+                    <label for="player-count">¿Cuántos jugadores / ciudades va a haber?</label>
+                    <input type="number" id="player-count" min="1" max="12" value="2">
+                </div>
+
+                <div id="player-names-container" class="names-grid">
+                    <!-- Name inputs will be injected here -->
+                </div>
+
+                <button id="start-btn" class="btn-primary">
+                    <span>Empezar Partida / Continuar</span>
+                    <svg viewBox="0 0 24 24" fill="none" class="icon" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                </button>
+
+                <input type="file" id="import-file" accept=".json" style="display: none;">
+                <button id="import-btn" class="btn-secondary" style="position: static; margin-top: 1rem; width: 100%; border: 1px dashed var(--text-muted);">
+                    📂 Cargar Partida Guardada (.json)
+                </button>
+            </div>
+        </section>
+
+        <!-- Main Board Screen -->
+        <section id="board-screen" class="screen">
+            <button id="back-btn" class="btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" class="icon" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                Configuración
+            </button>
+            
+            <button id="export-btn" class="btn-secondary" style="left: auto; right: 1.5rem; color: #10b981; border-color: rgba(16, 185, 129, 0.4);">
+                💾 Exportar Archivo
+            </button>
+
+            <!-- Top Controls -->
+            <div class="timers-container">
+                <!-- Round -->
+                <div class="timer-box round-box">
+                    <div class="timer-label" style="color: #f59e0b;">Ronda Actual</div>
+                    <div class="timer-display" id="round-display" style="color: #f59e0b;">1</div>
+                    <div class="timer-controls">
+                        <button class="timer-btn" id="round-minus" style="font-size: 1.2rem;">-</button>
+                        <button class="timer-btn play" id="round-plus" style="background: #f59e0b; font-size: 1.2rem;">+</button>
+                    </div>
+                </div>
+
+                <div class="timer-box">
+                    <div class="timer-label">Fase Corta</div>
+                    <div class="timer-display" id="timer-1-display">00:30</div>
+                    <div class="timer-controls">
+                        <button class="timer-btn play" id="timer-1-start">Comenzar</button>
+                        <button class="timer-btn reset" id="timer-1-reset">↺</button>
+                    </div>
+                </div>
+                
+                <div class="timer-box highlight-timer">
+                    <div class="timer-label" style="color: var(--primary);">Fase Media</div>
+                    <div class="timer-display" id="timer-2-display">02:00</div>
+                    <div class="timer-controls">
+                        <button class="timer-btn play" id="timer-2-start">Comenzar</button>
+                        <button class="timer-btn reset" id="timer-2-reset">↺</button>
+                    </div>
+                </div>
+
+                <div class="timer-box" style="border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 10px 30px rgba(16, 185, 129, 0.1);">
+                    <div class="timer-label" style="color: #10b981;">Fase Larga</div>
+                    <div class="timer-display" id="timer-3-display">05:00</div>
+                    <div class="timer-controls">
+                        <button class="timer-btn play" id="timer-3-start" style="background: #10b981;">Comenzar</button>
+                        <button class="timer-btn reset" id="timer-3-reset">↺</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="game-grid" class="game-grid">
+                <!-- Player squares will be generated here -->
+            </div>
+        </section>
+    </div>
+    
+    <script src="../js/script.js"></script>
+</body>
+</html>
