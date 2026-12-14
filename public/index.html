@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WarGame Online — Centro de Mando</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>WARGAME <strong>ONLINE</strong></span>
+    </div>
+    <div id="topbar-meta" class="topbar-meta hidden">
+      <span class="pill" id="meta-match">Partida: —</span>
+      <span class="pill" id="meta-role">Rol: —</span>
+      <span class="pill pill-accent" id="meta-user">—</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: CREACIÓN / UNIÓN A PARTIDA -->
+    <section id="view-lobby" class="view active">
+      <div class="hero">
+        <div class="badge">FASE 1 // CONEXIÓN TÁCTICA</div>
+        <h1>Sala de Operaciones WarGame</h1>
+        <p class="subtitle">Crea una partida nueva para compartir con tus jugadores o únete usando un código de partida.</p>
+      </div>
+
+      <div class="grid-2">
+        <!-- Crear Partida (Game Master) -->
+        <div class="card">
+          <h2>Crear Nueva Partida</h2>
+          <p class="muted">Genera un código único de partida, comparte el enlace con los jugadores y controla el juego desde la vista de Game Master.</p>
+          <button id="btn-create-match" class="btn btn-primary btn-full">🚀 Crear Partida (Game Master)</button>
+
+          <div id="created-match-box" class="share-box hidden">
+            <div class="share-row">
+              <span class="label">Código de partida:</span>
+              <strong id="created-code" class="code-big">------</strong>
+            </div>
+            <label class="label">Link de unión para jugadores:</label>
+            <div class="copy-row">
+              <input id="created-join-url" type="text" readonly />
+              <button id="btn-copy-join" class="btn btn-outline">Copiar</button>
+            </div>
+            <button id="btn-enter-gm" class="btn btn-success btn-full" style="margin-top:0.8rem;">Entrar al Panel de Game Master →</button>
+          </div>
+        </div>
+
+        <!-- Unirse a Partida (Jugador) -->
+        <div class="card">
+          <h2>Unirse a una Partida</h2>
+          <p class="muted">Introduce tu nombre de usuario y el código de partida para crear un país nuevo o unirte a uno existente.</p>
+
+          <div class="field">
+            <label for="input-username">Tu nombre de usuario</label>
+            <input id="input-username" type="text" placeholder="Ej: ComandanteAlex" maxlength="24" />
+          </div>
+
+          <div class="field">
+            <label for="input-match-code">Código de partida</label>
+            <input id="input-match-code" type="text" placeholder="Ej: A7K9P2" maxlength="10" style="text-transform:uppercase;" />
+          </div>
+
+          <button id="btn-connect-match" class="btn btn-primary btn-full">Conectar a la Partida</button>
+
+          <!-- Paso intermedio: Crear País o Unirse a País -->
+          <div id="country-choice-box" class="country-choice hidden">
+            <hr class="divider" />
+            <h3>¿Crear país nuevo o unirte a uno?</h3>
+            <div class="tabs-inline">
+              <button id="tab-new-country" class="tab-btn active">Crear Nuevo País</button>
+              <button id="tab-join-country" class="tab-btn">Unirse a un País</button>
+            </div>
+
+            <div id="panel-new-country" class="subpanel">
+              <div class="field">
+                <label for="input-country-name">Nombre de tu País</label>
+                <input id="input-country-name" type="text" placeholder="Ej: República de Aethelgard" maxlength="36" />
+              </div>
+              <button id="btn-create-country" class="btn btn-success btn-full">Crear País y Entrar</button>
+            </div>
+
+            <div id="panel-join-country" class="subpanel hidden">
+              <div id="existing-countries-list" class="countries-list">
+                <p class="muted">Aún no hay países creados en esta partida.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CIUDADES + MAPA DE 25 ZONAS (TIEMPO REAL) -->
+    <section id="view-country" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">FASE 2 // TERRITORIO EN TIEMPO REAL</div>
+          <h1 id="country-title">Mi País</h1>
+          <p class="muted" id="country-members-label">Equipo: —</p>
+        </div>
+        <div class="header-actions">
+          <button id="btn-copy-country-link" class="btn btn-outline">🔗 Compartir link de mi país</button>
+          <button id="btn-go-waiting" class="btn btn-primary">Ver Pantalla de Espera →</button>
+        </div>
+      </div>
+
+      <!-- Cupos estrictos -->
+      <div id="country-countdown60-banner" class="alert-banner hidden">
+        ⏳ <strong>¡60% alcanzado!</strong> Tiempo restante para completar ciudades antes del autocompletado aleatorio:
+        <span id="country-countdown60-time" class="timer-inline">01:00</span>
+      </div>
+
+      <div class="quotas-bar" id="quotas-bar"></div>
+
+      <div class="grid-country">
+        <!-- Formulario + Listado -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Asignar Ciudad (<span id="cities-count">0</span>/25)</h2>
+            <span id="selected-zone-badge" class="pill">Zona: Automática</span>
+          </div>
+
+          <form id="form-city" class="city-form">
+            <div class="field">
+              <label for="city-name">Nombre único de la ciudad</label>
+              <input id="city-name" type="text" placeholder="Ej: Alejandría" maxlength="30" required />
+            </div>
+            <div class="field">
+              <label for="city-type">Tipo de infraestructura</label>
+              <select id="city-type">
+                <option value="agrarias">🌾 Agraria (10 máx · 10 def · +1 pt)</option>
+                <option value="industriales">🏭 Industrial (5 máx · 5 def · Misiles)</option>
+                <option value="urbanas">🏙️ Urbana (5 máx · 5 def · +5 pts)</option>
+                <option value="tecnologicas">⚡ Tecnológica (3 máx · 3 def · +4 pts)</option>
+                <option value="petroleras">🛢️ Petrolera (2 máx · 2 def · +4 pts)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">+ Añadir Ciudad</button>
+          </form>
+
+          <div class="ready-bar" style="display:flex;flex-direction:column;gap:0.5rem;">
+            <button type="button" id="btn-random-fill" class="btn btn-outline btn-full">🎲 Rellenar Aleatorio (Test rápido)</button>
+            <button id="btn-toggle-ready" class="btn btn-success btn-full">✅ Marcar País como LISTO</button>
+          </div>
+
+          <div id="cities-list" class="cities-list"></div>
+        </div>
+
+        <!-- Mapa aleatorio de 25 zonas -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Mapa de Isla (25 Zonas)</h2>
+            <span class="muted">Haz clic en una zona libre para asignarla</span>
+          </div>
+          <div class="map-wrapper">
+            <svg id="island-map" viewBox="0 0 600 460" class="island-svg"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: PANTALLA DE ESPERA + PORTAVOZ + TIMER 60% -->
+    <section id="view-waiting" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">FASE 3 // SALA DE ESPERA</div>
+          <h1>Estado de los Países</h1>
+          <p class="muted">Cuando el 60% de los países estén listos, arrancará una cuenta atrás de 1 minuto.</p>
+        </div>
+        <div class="header-actions">
+          <button id="btn-back-country" class="btn btn-outline">← Volver a mis Ciudades</button>
+        </div>
+      </div>
+
+      <div id="countdown60-banner" class="alert-banner hidden">
+        ⏳ <strong>¡60% alcanzado!</strong> Tiempo restante para completar ciudades antes del autocompletado aleatorio:
+        <span id="countdown60-time" class="timer-inline">01:00</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Países en la Partida</h2>
+          <div id="waiting-countries-list" class="status-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Designar Portavoz del Equipo</h2>
+          <p class="muted">El portavoz será el único miembro de tu país autorizado para enviar la respuesta durante los 45 segundos de cada pregunta.</p>
+          <div class="field">
+            <label for="spokesperson-select">Responsable de respuestas</label>
+            <select id="spokesperson-select"></select>
+          </div>
+          <button id="btn-save-spokesperson" class="btn btn-primary btn-full">Guardar Portavoz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4A: PREGUNTA ACTIVA (JUGADORES) -->
+    <section id="view-player-question" class="view">
+      <div class="card question-card">
+        <div class="card-head-row">
+          <div class="badge">FASE 4 // PREGUNTA EN CURSO</div>
+          <div id="player-q-timer" class="timer-big">00:45</div>
+        </div>
+        <h1 id="player-q-text">Esperando pregunta del Game Master...</h1>
+        <p id="player-q-role-hint" class="muted"></p>
+
+        <form id="form-answer" class="answer-form">
+          <textarea id="input-answer" rows="3" placeholder="Escribe aquí la respuesta oficial de tu país..."></textarea>
+          <button type="submit" id="btn-submit-answer" class="btn btn-success btn-full">Enviar Respuesta Oficial</button>
+        </form>
+
+        <div id="player-answer-status" class="answer-status hidden"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4B: PANEL DEL GAME MASTER -->
+    <section id="view-gm" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">PANEL DE CONTROL // GAME MASTER</div>
+          <h1>Dirección de Partida <span id="gm-match-code" class="code-pill">------</span></h1>
+        </div>
+        <div class="header-actions">
+          <button id="btn-gm-copy-link" class="btn btn-outline">🔗 Copiar link de partida</button>
+        </div>
+      </div>
+
+      <div id="gm-countdown60-banner" class="alert-banner hidden">
+        ⏳ Timer 60% activo (autocompletado automático al terminar): <span id="gm-countdown60-time" class="timer-inline">01:00</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Estatus de Países</h2>
+          <div id="gm-countries-list" class="status-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2>Lanzar Pregunta (45s)</h2>
+            <span id="gm-q-timer" class="timer-big">00:45</span>
+          </div>
+          <form id="form-gm-question">
+            <div class="field">
+              <label for="gm-question-input">Texto de la pregunta</label>
+              <textarea id="gm-question-input" rows="3" placeholder="Escribe la pregunta para todos los países..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">📣 Lanzar Pregunta (Iniciar 45s)</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>Respuestas Recibidas</h3>
+          <div id="gm-answers-list" class="answers-list">
+            <p class="muted">Aún no se ha lanzado ninguna pregunta.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- POP-UP 60% -->
+  <div id="popup-60" class="modal hidden">
+    <div class="modal-card">
+      <div class="badge">⚠️ AVISO TÁCTICO</div>
+      <h2>¡60% de los países están listos!</h2>
+      <p>Tienes <strong>1 minuto</strong> para terminar de asignar tus 25 ciudades. Si no completas a tiempo, se rellenarán de forma aleatoria automáticamente.</p>
+      <button id="btn-close-popup" class="btn btn-primary btn-full">Entendido, ¡a terminar!</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

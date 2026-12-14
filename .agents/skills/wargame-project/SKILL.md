@@ -25,6 +25,7 @@ Aplicación web estática (sin servidor ni bundler) para gestionar partidas de *
 
 | Archivo | Rol |
 | :--- | :--- |
+| `docs/VIEWS_Y_ROADMAP.md` | Definición de todas las views de la nueva versión web (Cloudflare) y lista de pendientes para futuras sesiones. **Leer siempre al planificar nuevas pantallas.** |
 | `Lanzar_WarGame.bat` | Lanzador de Windows que abre `pages/index.html`. |
 | `Lanzar_Jugador.bat` | Lanzador de Windows que abre `pages/jugador.html`. |
 | `pages/index.html` | Marcador principal (*WarGame Scoreboard*): configuración de jugadores, contador de rondas, 3 temporizadores de fase (`00:30`, `02:00`, `05:00`) y cuadrícula de juego. |
