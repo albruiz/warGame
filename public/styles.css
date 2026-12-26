@@ -44,6 +44,10 @@ body {
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); box-shadow: 0 0 12px var(--success); }
 .topbar-meta { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
+.phase-bar { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.phase-bar .muted { flex: 1; min-width: 180px; }
+.phase-bar .timer-low { color: #f87171; }
+
 .container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 1.8rem 1.25rem 3rem; }
 .view { display: none; }
 .view.active { display: block; }
@@ -138,6 +142,21 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .zone-poly:hover { filter: brightness(1.25); }
 .zone-poly.selected { stroke: #facc15; stroke-width: 3; }
 .zone-label { font-size: 9px; fill: #fff; text-anchor: middle; pointer-events: none; font-weight: 600; }
+.zone-poly.marked { fill-opacity: 0.45; stroke-dasharray: 5 4; }
+.list-item.marked { border-style: dashed; }
+.note-text { overflow-wrap: anywhere; min-width: 0; }
+.mark-panel { margin-bottom: 0.85rem; padding: 0.85rem; border-radius: 10px; border: 1px dashed var(--primary); }
+.mark-options { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.mark-options .btn { padding: 0.45rem 0.7rem; font-size: 0.85rem; }
+.card-saved { margin-bottom: 1.25rem; }
+.pill-button { color: var(--text); font-family: inherit; cursor: pointer; }
+.pill-button:hover { background: rgba(255, 255, 255, 0.16); }
+.join-requests { position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 55; display: flex; flex-direction: column; gap: 0.6rem; max-width: min(380px, calc(100vw - 2.5rem)); }
+.join-request { display: flex; flex-direction: column; gap: 0.7rem; padding: 1rem; border-radius: 12px; background: #111827; border: 1px solid var(--warning); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); }
+.zone-badge { font-size: 12px; fill: #fde68a; }
+.missile-count { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; white-space: nowrap; }
+.card-spaced { margin-top: 1.25rem; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .alert-banner { padding: 0.9rem 1.2rem; border-radius: 12px; background: rgba(245, 158, 11, 0.16); border: 1px solid var(--warning); color: #fde68a; margin-bottom: 1.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .timer-inline { font-size: 1.25rem; font-weight: 800; color: #fff; }

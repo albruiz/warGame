@@ -22,6 +22,15 @@
       <span class="pill" id="meta-match">Partida: —</span>
       <span class="pill" id="meta-role">Rol: —</span>
       <span class="pill pill-accent" id="meta-user">—</span>
+      <button type="button" id="btn-leave" class="pill pill-button hidden">Salir</button>
+    </div>
+    <div id="phase-bar" class="phase-bar hidden">
+      <span id="phase-round" class="pill"></span>
+      <strong id="phase-title"></strong>
+      <span id="phase-hint" class="muted"></span>
+      <span id="phase-timer" class="timer-big hidden"></span>
+      <button type="button" id="btn-phase-ready" class="btn btn-success hidden">Listo</button>
+      <button type="button" id="btn-gm-advance" class="btn btn-primary hidden"></button>
     </div>
   </header>
 
@@ -32,6 +41,12 @@
         <div class="badge">FASE 1 // CONEXIÓN TÁCTICA</div>
         <h1>Sala de Operaciones WarGame</h1>
         <p class="subtitle">Crea una partida nueva para compartir con tus jugadores o únete usando un código de partida.</p>
+      </div>
+
+      <div id="saved-sessions" class="card card-saved hidden">
+        <h2>Tus Partidas Recientes</h2>
+        <p class="muted">Vuelve a entrar en este navegador sin pedir permiso otra vez.</p>
+        <div id="saved-sessions-list" class="status-list"></div>
       </div>
 
       <div class="grid-2">
@@ -75,6 +90,7 @@
           <!-- Paso intermedio: Crear País o Unirse a País -->
           <div id="country-choice-box" class="country-choice hidden">
             <hr class="divider" />
+            <div id="join-pending" class="alert-banner hidden"></div>
             <h3>¿Crear país nuevo o unirte a uno?</h3>
             <div class="tabs-inline">
               <button id="tab-new-country" class="tab-btn active">Crear Nuevo País</button>
@@ -103,7 +119,7 @@
     <section id="view-country" class="view">
       <div class="section-header">
         <div>
-          <div class="badge">FASE 2 // TERRITORIO EN TIEMPO REAL</div>
+          <div class="badge">TERRITORIO EN TIEMPO REAL</div>
           <h1 id="country-title">Mi País</h1>
           <p class="muted" id="country-members-label">Equipo: —</p>
         </div>
@@ -114,11 +130,6 @@
       </div>
 
       <!-- Cupos estrictos -->
-      <div id="country-countdown60-banner" class="alert-banner hidden">
-        ⏳ <strong>¡60% alcanzado!</strong> Tiempo restante para completar ciudades antes del autocompletado aleatorio:
-        <span id="country-countdown60-time" class="timer-inline">01:00</span>
-      </div>
-
       <div class="quotas-bar" id="quotas-bar"></div>
 
       <div class="grid-country">
@@ -138,7 +149,7 @@
               <label for="city-type">Tipo de infraestructura</label>
               <select id="city-type">
                 <option value="agrarias">🌾 Agraria (10 máx · 10 def · +1 pt)</option>
-                <option value="industriales">🏭 Industrial (5 máx · 5 def · Misiles)</option>
+                <option value="industriales">🏭 Industrial (5 máx · 5 def · Misiles · +3 pts)</option>
                 <option value="urbanas">🏙️ Urbana (5 máx · 5 def · +5 pts)</option>
                 <option value="tecnologicas">⚡ Tecnológica (3 máx · 3 def · +4 pts)</option>
                 <option value="petroleras">🛢️ Petrolera (2 máx · 2 def · +4 pts)</option>
@@ -172,18 +183,14 @@
     <section id="view-waiting" class="view">
       <div class="section-header">
         <div>
-          <div class="badge">FASE 3 // SALA DE ESPERA</div>
+          <div class="badge">SALA DE ESPERA</div>
           <h1>Estado de los Países</h1>
-          <p class="muted">Cuando el 60% de los países estén listos, arrancará una cuenta atrás de 1 minuto.</p>
         </div>
         <div class="header-actions">
           <button id="btn-back-country" class="btn btn-outline">← Volver a mis Ciudades</button>
+          <button id="btn-go-intel" class="btn btn-outline">🔍 Inteligencia</button>
+          <button id="btn-go-missiles" class="btn btn-primary">🚀 Ver mis Misiles</button>
         </div>
-      </div>
-
-      <div id="countdown60-banner" class="alert-banner hidden">
-        ⏳ <strong>¡60% alcanzado!</strong> Tiempo restante para completar ciudades antes del autocompletado aleatorio:
-        <span id="countdown60-time" class="timer-inline">01:00</span>
       </div>
 
       <div class="grid-2">
@@ -208,8 +215,7 @@
     <section id="view-player-question" class="view">
       <div class="card question-card">
         <div class="card-head-row">
-          <div class="badge">FASE 4 // PREGUNTA EN CURSO</div>
-          <div id="player-q-timer" class="timer-big">00:45</div>
+          <div class="badge">PREGUNTA EN CURSO</div>
         </div>
         <h1 id="player-q-text">Esperando pregunta del Game Master...</h1>
         <p id="player-q-role-hint" class="muted"></p>
@@ -220,6 +226,103 @@
         </form>
 
         <div id="player-answer-status" class="answer-status hidden"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: MISILES (DEFENSA Y ATAQUE) -->
+    <section id="view-missiles" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">ARSENAL</div>
+          <h1>Centro de Misiles</h1>
+          <p class="muted">Reparte tus misiles entre defender tus ciudades y atacar las enemigas.</p>
+        </div>
+        <div class="header-actions">
+          <button id="btn-missiles-intel" class="btn btn-outline">🔍 Inteligencia</button>
+          <button id="btn-missiles-back" class="btn btn-outline">← Volver</button>
+        </div>
+      </div>
+
+      <div id="missile-stats" class="quotas-bar"></div>
+      <div id="spied-notice" class="alert-banner hidden"></div>
+
+      <div class="grid-country">
+        <div class="card">
+          <div class="tabs-inline">
+            <button type="button" id="tab-defend" class="tab-btn active">🛡️ Defender</button>
+            <button type="button" id="tab-attack" class="tab-btn">🚀 Atacar</button>
+          </div>
+          <div id="attack-target-field" class="field hidden">
+            <label for="attack-target">País objetivo</label>
+            <select id="attack-target"></select>
+          </div>
+          <div id="missile-qty-field" class="field">
+            <label for="missile-qty">Misiles por clic</label>
+            <select id="missile-qty">
+              <option value="1">1 misil</option>
+              <option value="5">5 misiles</option>
+              <option value="all">Todos los disponibles</option>
+            </select>
+          </div>
+          <h2 id="missile-list-title">Ciudades defendidas</h2>
+          <div id="missile-list" class="cities-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 id="missile-map-title">Mapa</h2>
+            <span id="missile-hint" class="muted"></span>
+          </div>
+          <div class="map-wrapper">
+            <svg id="missile-map" viewBox="0 0 600 460" class="island-svg"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-spaced">
+        <h2>Informe de Combate</h2>
+        <div id="player-combat-report" class="status-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: INTELIGENCIA (ESPIONAJE Y DEBATE) -->
+    <section id="view-intel" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">INTELIGENCIA</div>
+          <h1>Países Rivales</h1>
+          <p class="muted">Lo que tu país sabe de las ciudades de los demás.</p>
+        </div>
+        <div class="header-actions">
+          <button id="btn-intel-back" class="btn btn-outline">← Volver</button>
+          <button id="btn-intel-missiles" class="btn btn-outline">🚀 Ver mis Misiles</button>
+        </div>
+      </div>
+
+      <div id="intel-rivals" class="tabs-inline"></div>
+
+      <div class="grid-country">
+        <div class="card">
+          <h2 id="notes-title">Notas</h2>
+          <form id="form-note" class="copy-row">
+            <input id="note-input" type="text" maxlength="300" placeholder="La ve todo tu equipo" aria-label="Nueva nota" />
+            <button type="submit" class="btn btn-primary">Añadir</button>
+          </form>
+          <div id="notes-list" class="cities-list"></div>
+          <hr class="divider" />
+          <h2 id="intel-list-title">Ciudades Conocidas</h2>
+          <div id="intel-list" class="cities-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head-row">
+            <h2 id="intel-map-title">Mapa</h2>
+            <span id="intel-hint" class="muted"></span>
+          </div>
+          <div id="mark-panel" class="mark-panel hidden"></div>
+          <div class="map-wrapper">
+            <svg id="intel-map" viewBox="0 0 600 460" class="island-svg"></svg>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -235,10 +338,6 @@
         </div>
       </div>
 
-      <div id="gm-countdown60-banner" class="alert-banner hidden">
-        ⏳ Timer 60% activo (autocompletado automático al terminar): <span id="gm-countdown60-time" class="timer-inline">01:00</span>
-      </div>
-
       <div class="grid-2">
         <div class="card">
           <h2>Estatus de Países</h2>
@@ -248,14 +347,13 @@
         <div class="card">
           <div class="card-head-row">
             <h2>Lanzar Pregunta (45s)</h2>
-            <span id="gm-q-timer" class="timer-big">00:45</span>
           </div>
           <form id="form-gm-question">
             <div class="field">
               <label for="gm-question-input">Texto de la pregunta</label>
               <textarea id="gm-question-input" rows="3" placeholder="Escribe la pregunta para todos los países..."></textarea>
             </div>
-            <button type="submit" class="btn btn-primary btn-full">📣 Lanzar Pregunta (Iniciar 45s)</button>
+            <button type="submit" id="btn-gm-ask" class="btn btn-primary btn-full">📣 Lanzar Pregunta (Iniciar 45s)</button>
           </form>
 
           <hr class="divider" />
@@ -263,6 +361,16 @@
           <div id="gm-answers-list" class="answers-list">
             <p class="muted">Aún no se ha lanzado ninguna pregunta.</p>
           </div>
+        </div>
+
+        <div class="card">
+          <h2>Misiles de los Países</h2>
+          <div id="gm-missiles-list" class="status-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Informe de Combate</h2>
+          <div id="gm-combat-report" class="status-list"></div>
         </div>
       </div>
     </section>
@@ -277,6 +385,8 @@
       <button id="btn-close-popup" class="btn btn-primary btn-full">Entendido, ¡a terminar!</button>
     </div>
   </div>
+
+  <div id="join-requests" class="join-requests hidden"></div>
 
   <div id="toast" class="toast hidden"></div>
 

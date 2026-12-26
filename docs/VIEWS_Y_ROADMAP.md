@@ -1,5 +1,7 @@
 # WarGame Web (Cloudflare) — Definición de Views y Roadmap
 
+> Las fases y reglas del juego están en [FLUJO_DE_JUEGO.md](FLUJO_DE_JUEGO.md). Si algo de aquí lo contradice, manda aquel.
+
 Documento vivo con la arquitectura de vistas para la versión web multijugador en tiempo real (desplegada en **Cloudflare**).
 
 ---
@@ -42,7 +44,7 @@ Para soportar salas por código, edición simultánea de ciudades en tiempo real
   - *Opción 2 (Estilo visual / 3D):* **Blender** para renderizar modelos/escenas o exportar `.glb` y cargarlos con **Three.js** (o renders isométricos 2D con overlays clicables en SVG).
 
 ### View 3: Pantalla de Espera (Ready + Designación de Portavoz)
-- Al pulsar **Listo / Ready**, se valida que las 25 ciudades estén completas y con los cupos exactos (10/5/5/3/2).
+- Al completar las 25 ciudades el país pasa a **Listo** automáticamente y todo el equipo salta a esta pantalla. Al pulsar **Listo / Ready** manualmente, se valida que las 25 ciudades estén completas y con los cupos exactos (10/5/5/3/2).
 - Muestra la lista de todos los países de la partida y su estado (`Listo` / `Pendiente`).
 - **Regla del 60%:** Cuando al menos el **60% de los países** están listos:
   - Arranca un **temporizador de 1 minuto (60s)**.
@@ -59,24 +61,53 @@ Para soportar salas por código, edición simultánea de ciudades en tiempo real
   - Al lanzar la pregunta el GM, arranca una **cuenta atrás de 45 segundos**.
   - El **portavoz designado** de cada equipo envía la respuesta antes de que termine el tiempo (el resto del equipo puede ver la pregunta/estado).
 
+### View 5: Centro de Misiles (Defensa y Ataque)
+- **Estado de las ciudades:** cada ciudad está **viva** o **destruida**. Una ciudad destruida pierde sus defensas y deja de contar para los bonus de su tipo.
+- **Misiles:** cada país empieza con **25**. Por cada respuesta que el GM marca como acertada recibe tantos como **ciudades industriales vivas** tenga.
+- **Reparto:** cada misil sin asignar se guarda como defensa en una ciudad propia o se apunta a una ciudad enemiga (banca de ataque).
+- **Probabilidad de defensa** según las ciudades tecnológicas vivas: 3 → **80%**, 2 → **70%**, 1 → **50%**, 0 → **25%**. Contra cada misil salen defensas hasta que una acierte o se acaben.
+- **Lanzamiento (comportamiento actual, provisional):** al acabar la fase de decisión salen a la vez los ataques de todos los países. Se sustituirá por ataques por turnos, según la fase 12 del flujo de juego.
+
+### View 6: Inteligencia
+- Muestra lo que el país sabe de cada rival: mapa con los tipos conocidos y lista de ciudades descubiertas.
+- En la fase de espionaje, los países que han acertado eligen aquí una ciudad de cada rival.
+- Tiene las notas del equipo sobre cada país y permite apuntar a mano el tipo de una ciudad (✏️), sin confundirlo con lo espiado.
+- Es la pantalla del debate y se puede consultar en cualquier momento desde Misiles.
+
+### Herramienta de Desarrollo: Partida Simulada (no va en el producto final)
+- Botón **"Lanzar partida simulada"** en la pantalla principal: crea una partida con 4 equipos de 2 o 3 jugadores y una barra superior para cambiar entre las pantallas del GM y de cada jugador, y para saltar fases.
+- Solo aparece al abrir la app en local (`localhost` / `127.0.0.1`).
+- Para retirarla: borrar `public/dev.js` y el bloque "Herramientas de desarrollo" al final de `public/app.js`.
+
 ---
 
 ## 3. Lista de Pendientes
 
-### 📅 Para Mañana
-- [ ] **Transición automática a Pantalla de Espera:** Al completar el nombre y tipo de las 25 ciudades (o marcar Listo), salir automáticamente de la zona de edición y pasar a la pantalla de espera.
-- [ ] **Interfaz de Preguntas** (mejoras/flujo completo de preguntas y respuestas).
-- [ ] **Anotaciones en otros países** (notas privadas del equipo sobre otros países y sus ciudades).
-- [ ] **Interfaz de Misiles:**
-  - Defensa y Ataque.
-  - Asignación de misiles.
-  - Eliminación de misiles.
-  - Interfaz de lanzamiento.
+### 🎮 Fases del Juego (en este orden)
+Detalle de cada una en [FLUJO_DE_JUEGO.md](FLUJO_DE_JUEGO.md). Resolver antes las dudas de su sección 6 que afecten a la fase.
 
-### 🗓️ Para Otro Día (Lógica y Resolución de Combate)
-- [ ] **Lanzamiento de misiles** (ejecución y resolución de impactos).
-- [ ] **Lanzamiento de defensas** (activación y cobertura).
-- [ ] **Porcentaje de defensa del país** (cálculo y visualización en tiempo real).
-- [ ] **Resolución de daños** (ciudades destruidas/afectadas en mapa y panel del Game Master).
+- [ ] **Papeletas y sorteo** (fase 11): cantidad elegida por el GM y ruedas tipo slots.
+- [ ] **Ataques por turnos** (fase 12): ruleta de defensa, reasignación en 15 s y avisos de ciudades destruidas.
+- [ ] **Animaciones de combate.**
+
+### 🗺️ Mapa
 - [ ] **Definición final del motor gráfico del mapa** (Voronoi SVG vs. Blender/Three.js).
 - [ ] **Blender 3D — Ciudades Petroleras:** Probar a modelar en Blender el diseño detallado de las ciudades petroleras (`🛢️`).
+
+### ✅ Hecho
+- [x] Paso automático a la pantalla de espera al completar las 25 ciudades.
+- [x] Pregunta con 45 s, respuesta del portavoz y validación del GM.
+- [x] Misiles: 25 iniciales, premio por acierto, defensas, objetivos, probabilidad de defensa y puntos por ciudad destruida.
+- [x] Ciudades vivas o destruidas e informe de combate.
+- [x] Máquina de estados: fases, temporizadores, rondas y final de partida controlados por el servidor.
+- [x] Misiles iniciales con cámara de ataque, mover defensas y paso automático a defensa.
+- [x] Estado secreto: cada jugador recibe solo lo que puede ver, y solo actúa en nombre de su país.
+- [x] Espionaje, pantalla de Inteligencia y aviso de ciudades espiadas.
+- [x] Debate: notas del equipo y tipos apuntados a mano.
+- [x] El portavoz valida a quien se une con la partida empezada.
+- [x] Recuperación de la sesión al recargar o perder la conexión.
+- [x] Validación con contador de 15 s.
+- [x] Partida simulada para desarrollo, con botón para saltar fases.
+
+### 🧹 Antes de Publicar el Producto Final
+- [ ] **Retirar la partida simulada** (`public/dev.js` y su bloque en `public/app.js`).

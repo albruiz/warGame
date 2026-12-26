@@ -7,57 +7,74 @@ description: >-
 
 # WarGame — Guía del Proyecto
 
-Aplicación web estática (sin servidor ni bundler) para gestionar partidas de **WarGame**, compuesta por un marcador principal para el director de partida, un registro sincronizado de ciudades y un panel independiente para comandantes/jugadores.
+Juego multijugador por equipos en tiempo real. **Antes de tocar cualquier mecánica, lee `docs/FLUJO_DE_JUEGO.md`**: es la fuente de verdad de las fases, reglas y dudas por resolver.
+
+Hay dos versiones en el repositorio:
+
+- **Versión web (activa):** `src/` y `public/`. Todo lo nuevo va aquí.
+- **Versión antigua (local):** `pages/`, `js/`, `css/` y los `.bat`. Funciona sin servidor. No tocarla salvo que se pida.
 
 ---
 
-## 1. Stack y Principios Técnicos
+## 1. Versión web
 
-- **Tecnologías:** HTML5, CSS3 y JavaScript vanilla (ES6+). Sin dependencias de Node/npm ni pasos de compilación.
-- **Ejecución:** Se abre directamente en el navegador mediante los lanzadores `.bat` o abriendo los `.html` localmente.
-- **Idioma de la interfaz:** Español.
-- **Persistencia:** `localStorage` del navegador + exportación/importación manual en formato `.json`.
-- **Estilo visual:** Tema oscuro con *glassmorphism* (`.glass-card`, `.glass-panel`, fondos animados `.bg-shape-*`), tipografía `Outfit` (Google Fonts) y variables CSS definidas en `style.css`.
-
----
-
-## 2. Mapa de Archivos
+- **Servidor:** Cloudflare Workers con un Durable Object (`GameRoom`) por partida, que guarda el estado y decide las reglas. Comunicación por WebSocket.
+- **Cliente:** HTML, CSS y JavaScript vanilla, sin framework ni compilación.
+- **Arrancar en local:** `npx wrangler dev --port 8787` y abrir `http://localhost:8787`.
+- **Desplegar:** `npm run deploy`. Solo si el usuario lo pide.
 
 | Archivo | Rol |
 | :--- | :--- |
-| `docs/VIEWS_Y_ROADMAP.md` | Definición de todas las views de la nueva versión web (Cloudflare) y lista de pendientes para futuras sesiones. **Leer siempre al planificar nuevas pantallas.** |
-| `Lanzar_WarGame.bat` | Lanzador de Windows que abre `pages/index.html`. |
-| `Lanzar_Jugador.bat` | Lanzador de Windows que abre `pages/jugador.html`. |
-| `pages/index.html` | Marcador principal (*WarGame Scoreboard*): configuración de jugadores, contador de rondas, 3 temporizadores de fase (`00:30`, `02:00`, `05:00`) y cuadrícula de juego. |
-| `pages/ciudades.html` | Registro individual de ciudades por jugador con pestañas, sincronizado automáticamente con `localStorage`. Incluye estilos y lógica embebidos. |
-| `pages/jugador.html` | Panel de Comandante con dos vistas: **Fase 1 (Registro de Nación)** con nombre y estandarte/bandera, y **Fase 2 (Gestión de Ciudades)** hasta 25 ciudades. |
-| `js/script.js` | Lógica del marcador principal: estado global en `localStorage` (`wargame_save`), clase `GameTimer`, renderizado del tablero e importación/exportación `.json`. |
-| `js/jugador.js` | Lógica del panel de jugador: estado (`countryName`, `countryFlag` en Base64, `cities`), validación, contadores de balance, notificaciones toast y exportación de perfil. |
-| `css/style.css` | Estilos base compartidos, variables CSS (`--primary`, `--glass-bg`, `--glass-border`, `--text-main`, `--text-muted`, etc.) y layout del marcador. |
-| `css/jugador.css` | Estilos específicos del panel de comandante (complementa a `css/style.css`). |
+| `docs/FLUJO_DE_JUEGO.md` | Fases, reglas, dudas sin definir y estado del código. |
+| `docs/VIEWS_Y_ROADMAP.md` | Pantallas y lista de tareas. |
+| `src/worker.js` | Rutas HTTP y `GameRoom`: acciones de los jugadores, temporizadores (`alarm`) y combate. |
+| `public/index.html` | Todas las pantallas, una `<section class="view">` por cada una. |
+| `public/app.js` | Conexión, dibujado de pantallas (`render`) y eventos. |
+| `public/styles.css` | Estilos y variables CSS. |
+| `public/dev.js` | Partida simulada con 4 equipos. **Solo desarrollo**, no va en el producto final. |
+| `blender/`, `public/models/` | Pruebas del mapa en 3D. |
+
+### Convenciones
+
+1. **Decide el servidor:** valida cada acción en `src/worker.js`. El cliente solo pide y dibuja; los temporizadores y el azar también van en el servidor.
+2. **Información secreta:** cada conexión recibe el estado filtrado por `viewFor`. Si añades un dato que no deban ver los rivales, fíltralo ahí. Las acciones se comprueban contra la identidad de la conexión, no contra lo que diga el cliente.
+   Al unirse, cada jugador recibe una clave (`state.sessions`; la del GM es `gmKey`) con la que recupera su sesión al recargar. Nunca debe llegar a otros jugadores.
+3. **Partidas guardadas:** al añadir campos al estado, complétalos en `normalizeState` para no romper partidas en curso.
+4. **Valores duplicados:** los cupos (`QUOTAS`) y las probabilidades (`DEFENSE_CHANCE`) están en `src/worker.js` y en `public/app.js`. Cámbialos en los dos.
+5. **Textos de usuarios:** pásalos por `esc()` antes de insertarlos con `innerHTML`.
+6. **Estilo visual:** tema oscuro con *glassmorphism*, tipografía `Outfit` y las variables y clases de `public/styles.css`.
+7. **Idioma:** interfaz y documentación en español.
+
+### Verificar un cambio
+
+Con el servidor local en marcha, pulsar **🧪 Lanzar partida simulada** en la pantalla principal y recorrer la fase afectada como Game Master y como varios jugadores. Revisar que no haya errores en la consola.
 
 ---
 
-## 3. Reglas de Dominio (Tipos de Ciudad)
+## 2. Tipos de ciudad
 
-Cada nación puede registrar hasta **25 ciudades** (`MAX_CITIES = 25`), clasificadas en 5 tipos fijos:
+25 ciudades por país, con cupos exactos:
 
-| ID interno | Nombre | Icono | Atributos en UI |
-| :--- | :--- | :---: | :--- |
-| `agrarias` | Agraria | 🌾 | `10 def · +1 pt` |
-| `industriales` | Industrial | 🏭 | `5 def · Misiles` |
-| `urbanas` | Urbana | 🏙️ | `5 def · +5 pts` |
-| `tecnologicas` | Tecnológica | ⚡ | `3 def · +4 pts · Ruleta` |
-| `petroleras` | Petrolera | 🛢️ | `2 def · +4 pts` |
+| ID interno | Nombre | Icono | Cupo | Puntos | Efecto mientras está viva |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `agrarias` | Agraria | 🌾 | 10 | 1 | — |
+| `industriales` | Industrial | 🏭 | 5 | 3 | +1 misil por cada pregunta acertada |
+| `urbanas` | Urbana | 🏙️ | 5 | 5 | — |
+| `tecnologicas` | Tecnológica | ⚡ | 3 | 4 | Sube la probabilidad de defensa |
+| `petroleras` | Petrolera | 🛢️ | 2 | 4 | — |
 
-> Si se modifica algún tipo, icono o regla de puntuación, mantener la coherencia entre `pages/jugador.html`, `js/jugador.js`, `pages/ciudades.html` y `js/script.js`.
+Al destruir una ciudad, el atacante gana sus puntos y el país atacado los pierde.
 
 ---
 
-## 4. Checklist Antes y Después de Editar
+## 3. Versión antigua
 
-1. **Sin dependencias externas innecesarias:** Mantener todo funcional abriendo los archivos `.html` directamente con `file://`.
-2. **Compatibilidad de guardado:** No romper la estructura de `localStorage` (`wargame_save` y claves del jugador) ni el formato `.json` exportado sin ofrecer migración o valores por defecto seguros.
-3. **Coherencia visual:** Reutilizar las variables CSS de `css/style.css` y la estética táctica/glassmorphism existente.
-4. **Sincronización entre vistas:** Si cambias datos de jugadores o ciudades en `js/script.js` o `pages/ciudades.html`, verifica que ambas vistas sigan leyendo y escribiendo el mismo esquema.
-5. **Verificación:** Comprobar los cambios abriendo la vista afectada (`pages/index.html`, `pages/jugador.html` o `pages/ciudades.html`) y revisando que no haya errores en consola.
+| Archivo | Rol |
+| :--- | :--- |
+| `Lanzar_WarGame.bat`, `Lanzar_Jugador.bat` | Abren `pages/index.html` y `pages/jugador.html`. |
+| `pages/index.html`, `js/script.js` | Marcador del director de partida y temporizadores. |
+| `pages/ciudades.html` | Registro de ciudades por jugador. |
+| `pages/jugador.html`, `js/jugador.js` | Panel de comandante. |
+| `css/style.css`, `css/jugador.css` | Estilos. |
+
+Si se pide tocarla: debe seguir funcionando con `file://`, sin dependencias, y sin romper los datos de `localStorage` (`wargame_save` y las claves del jugador) ni el `.json` exportado.
