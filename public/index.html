@@ -326,6 +326,45 @@
       </div>
     </section>
 
+    <!-- VIEW 7: SORTEO Y COMBATE -->
+    <section id="view-combat" class="view">
+      <div class="section-header">
+        <div>
+          <div class="badge">COMBATE</div>
+          <h1>Sala de Guerra</h1>
+        </div>
+        <div class="header-actions">
+          <button id="btn-combat-missiles" class="btn btn-outline">🚀 Ver mis Misiles</button>
+          <button id="btn-combat-panel" class="btn btn-outline hidden">← Panel de control</button>
+        </div>
+      </div>
+
+      <div class="grid-country">
+        <div>
+          <div class="card">
+            <div id="combat-stage" class="combat-stage" aria-live="polite"></div>
+          </div>
+          <div class="card card-spaced">
+            <h2 id="combat-teams-title">Papeletas</h2>
+            <div id="combat-teams" class="status-list combat-teams"></div>
+          </div>
+        </div>
+        <div>
+          <div id="combat-map-card" class="card hidden">
+            <h2 id="combat-map-title">Mapa</h2>
+            <div id="combat-rivals" class="tabs-inline hidden"></div>
+            <div class="map-wrapper">
+              <svg id="combat-map" viewBox="0 0 600 460" class="island-svg"></svg>
+            </div>
+          </div>
+          <div class="card card-report">
+            <h2>Informe de Combate</h2>
+            <div id="combat-report" class="status-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- VIEW 4B: PANEL DEL GAME MASTER -->
     <section id="view-gm" class="view">
       <div class="section-header">
@@ -334,6 +373,7 @@
           <h1>Dirección de Partida <span id="gm-match-code" class="code-pill">------</span></h1>
         </div>
         <div class="header-actions">
+          <button id="btn-gm-combat" class="btn btn-primary hidden">⚔️ Ver combate</button>
           <button id="btn-gm-copy-link" class="btn btn-outline">🔗 Copiar link de partida</button>
         </div>
       </div>
@@ -341,6 +381,11 @@
       <div class="grid-2">
         <div class="card">
           <h2>Estatus de Países</h2>
+          <div id="gm-ballots-field" class="field">
+            <label for="gm-ballots">Papeletas por equipo (1 a 10)</label>
+            <input id="gm-ballots" type="number" min="1" max="10" step="1" />
+            <p id="gm-ballots-total" class="muted"></p>
+          </div>
           <div id="gm-countries-list" class="status-list"></div>
         </div>
 
@@ -386,6 +431,7 @@
     </div>
   </div>
 
+  <div id="notices" class="notices" aria-live="polite"></div>
   <div id="join-requests" class="join-requests hidden"></div>
 
   <div id="toast" class="toast hidden"></div>

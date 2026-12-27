@@ -85,7 +85,7 @@ Varios países compiten durante una serie de rondas. En cada ronda responden una
 - Al acabar el minuto, los misiles de ataque **sin objetivo pasan a defensa**, en las ciudades propias con menos misiles.
 
 ### Fase 11 — Sorteo del orden
-- **Papeletas:** cada equipo recibe 5 (el GM puede cambiar la cantidad). Son números únicos del 1 al total de rondas: con 4 equipos, del 1 al 20. Las ve todo el mundo.
+- **Papeletas:** cada equipo recibe 5 (el GM puede cambiar la cantidad, de 1 a 10, antes de empezar la partida). Son números únicos del 1 al total de rondas: con 4 equipos, del 1 al 20. Las ve todo el mundo.
 - Unas **ruedas tipo slots** muestran un número. El equipo que tiene esa papeleta ataca primero.
 - Cada papeleta sale **una sola vez**: al salir, el número desaparece de la ruleta y se tacha en las papeletas del equipo.
 - Después siguen los demás por **número de orden de llegada**, dando la vuelta: si empieza el 2, siguen 3, 4 y 1.
@@ -112,10 +112,11 @@ Varios países compiten durante una serie de rondas. En cada ronda responden una
   | 1 | 3 | 5 | 4 | 4 |
 
 - **Reasignación:** si la ciudad objetivo cae antes de gastar todos los misiles asignados (por ejemplo, 15), los sobrantes van a otra ciudad de **cualquier país rival**. El atacante tiene **15 s** para elegirla; si se agotan, se reparten al azar entre las ciudades vivas del mismo país atacado, o entre las de los demás rivales si a ese ya no le quedan. Los misiles de ataque **no pueden volver a defensa**.
-- **Notificación:** por cada ciudad destruida, el resto de equipos ve un aviso emergente al estilo de las notificaciones de Steam.
+- También se reasignan los misiles cuyo objetivo ya había destruido otro equipo antes de su turno.
+- **Notificación:** por cada ciudad destruida, el resto de equipos y el GM ven un aviso emergente al estilo de las notificaciones de Steam.
 
 ### Fase 13 — Fin de ronda
-- Cuando han atacado todos los equipos, empieza otra ronda con una nueva pregunta.
+- Cuando han atacado todos los equipos, se muestra el informe 15 s (el GM puede acortarlo) y empieza otra ronda con una nueva pregunta.
 - Un país sin ciudades sigue respondiendo preguntas y atacando.
 - La partida acaba al agotarse las papeletas. **Gana el país con más puntos**; si hay empate, el que tenga más ciudades vivas.
 
@@ -180,15 +181,16 @@ Actualizar esta tabla al terminar cada fase.
 | :-: | :-: | :--- |
 | 1–9 | ✅ | — |
 | 10 | ✅ | Diseño del aviso de espionaje provisional |
-| 11 | ❌ | Todo. La cantidad de papeletas está en `state.ballots` (5), sin opción para cambiarla |
-| 12 | 🔧 | Provisional: al acabar la fase 10 todos atacan **a la vez**. Hay que pasar a turnos, con reasignación, ruleta, avisos y animaciones. La defensa y los puntos ya siguen estas reglas, salvo que el % se calcula al empezar el ataque y no misil a misil |
+| 11 | ✅ | Diseño de las ruedas provisional |
+| 12 | ✅ | Mecánica completa. Faltan las animaciones de la sección 3; lo que hay es provisional |
 | 13 | ✅ | — |
 | Secretos | ✅ | — |
 
 ### Máquina de estados
 
-- `state.phase` en `src/worker.js`: `teams` → `cities` → `initial_missiles` → (`question` → `answer` → `grading` → `spying` → `debate` → `decision` → `attack`) por cada ronda → `finished`.
+- `state.phase` en `src/worker.js`: `teams` → `cities` → `initial_missiles` → (`question` → `answer` → `grading` → `spying` → `debate` → `decision` → `draw` → `attack`) por cada ronda → `finished`.
 - `advancePhase` es el **único sitio** que decide qué fase sigue y qué ocurre al cerrar cada una. `PHASE_SECONDS` tiene los tiempos.
 - `state.phaseEndsAt` marca el final de la fase; la `alarm` del servidor la cierra. En `grading` no hay alarma: se espera al GM.
 - Si nadie acierta, la fase `spying` se salta.
+- **Combate** (`attack`): avanza por pasos en `state.combat.step`, y `stepCombat` decide el siguiente: `turn` → `launch` → `roll` (uno por defensa) → `intercepted` o `destroyed` → … → `done`, con `reassign` si el objetivo ya ha caído. `COMBAT_SECONDS` tiene los tiempos, que se acortan cuando hay muchos misiles seguidos. `combat.seq` cambia en cada paso y sirve para lanzar cada animación una sola vez.
 - En `public/app.js`, `PHASES` define la pantalla y los textos de cada fase, y `followPhase` cambia de pantalla.

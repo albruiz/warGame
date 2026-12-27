@@ -21,7 +21,8 @@ const PHASES = {
   spying: { title: "Espionaje", view: "view-intel", player: "Elige una ciudad de cada rival y pulsa Listo para descubrir su tipo.", gm: "Los países que han acertado eligen qué ciudades espiar." },
   debate: { title: "Debate", view: "view-intel", player: "Negociad y pactad con los demás países. Apuntad aquí lo que os cuenten.", gm: "Los países negocian entre ellos.", advance: "⏹ Terminar debate" },
   decision: { title: "Decisión y asignación", view: "view-missiles", player: "Elige objetivos y recoloca tus defensas. Lo que sobre irá a defensa.", gm: "Los países reparten sus misiles." },
-  attack: { title: "Ataques", view: "view-missiles", player: "Consulta el informe de combate.", gm: "Consulta el informe de combate.", advance: "⏭ Terminar ronda" },
+draw: { title: "Sorteo", view: "view-combat", player: "Las ruedas deciden quién ataca primero.", gm: "Las ruedas deciden quién ataca primero." },
+  attack: { title: "Ataques", view: "view-combat", player: "", gm: "", advance: "⏭ Siguiente ronda" },
   finished: { title: "Fin de la partida", view: "view-waiting", player: "", gm: "" },
 };
 
@@ -40,6 +41,8 @@ const app = {
   gmKey: null, // clave que identifica al Game Master ante el servidor
   session: null, // { code, role, username, key } para volver a entrar
   markCity: null, // ciudad rival a la que se le está apuntando el tipo
+  reassignTarget: null, // país elegido al reasignar misiles
+  stageKey: null, // paso del combate ya dibujado, para no reiniciar su animación
   intelTarget: null, // país rival abierto en Inteligencia
   moveFrom: null, // ciudad propia desde la que se mueven defensas
   phaseKey: null, // última fase mostrada, para cambiar de pantalla solo cuando cambia
@@ -157,7 +160,7 @@ function connectWS(matchCode, onOpenCallback) {
         break;
       case "gm_joined":
         saveSession({ code: app.matchCode, role: "gm", username: app.username, key: app.session.key });
-        showView("view-gm");
+        app.phaseKey = null; // followPhase elige la pantalla al llegar el estado
         break;
       case "country_joined": // el servidor envía el estado a continuación
         if (app.countryId !== data.countryId) app.phaseKey = null;
@@ -193,6 +196,7 @@ function connectWS(matchCode, onOpenCallback) {
             $("popup-60").classList.remove("hidden");
           }
         }
+        if (data.event === "city_destroyed") notifyDestroyed(data.destroyed);
         followPhase();
         render();
     }
@@ -236,6 +240,12 @@ window.answerJoin = (countryId, requestId, accept) =>
 // Lleva a la pantalla de la fase actual. Solo actúa cuando la fase cambia (o cuando mi país
 // termina sus ciudades), para que se pueda consultar otra pantalla sin ser expulsado.
 function followPhase() {
+  if (app.role === "gm") {
+    const key = `${app.state.phase}-${app.state.round}`;
+    if (key === app.phaseKey) return;
+    app.phaseKey = key;
+    return showView(PHASES[app.state.phase].view === "view-combat" ? "view-combat" : "view-gm");
+  }
   const country = app.role === "player" && app.state.countries[app.countryId];
   if (!country) return;
   const { phase, round } = app.state;
@@ -282,6 +292,10 @@ function renderPhaseBar() {
   let hint = isGM ? info.gm : info.player;
   if (phase === "cities" && !isGM && country.ready) hint = "País listo. Esperando al resto de países.";
   if (phase === "cities" && app.state.phaseEndsAt) hint = "¡El 60% está listo! Al acabar el tiempo, las ciudades que falten se rellenan al azar.";
+  if (phase === "attack") {
+    const { step, order, turn } = app.state.combat;
+    hint = step === "done" ? "Han atacado todos los países." : `Turno de ${countries[order[turn]].name}.`;
+  }
   if (phase === "finished") {
     const [first, second] = ranking();
     const tie = second && first.score === second.score && livingCities(first) === livingCities(second);
@@ -299,7 +313,8 @@ function renderPhaseBar() {
     $("btn-phase-ready").textContent = revealed ? "✅ Reveladas" : country.phaseReady ? "✅ Listo (cancelar)" : "Listo";
   }
 
-  $("btn-gm-advance").classList.toggle("hidden", !isGM || !info.advance);
+  const fighting = phase === "attack" && app.state.combat.step !== "done";
+  $("btn-gm-advance").classList.toggle("hidden", !isGM || !info.advance || fighting);
   $("btn-gm-advance").textContent = info.advance || "";
 }
 
@@ -314,6 +329,8 @@ function updateTopbar() {
   $("meta-match").textContent = `Partida: ${app.matchCode || "—"}`;
   $("meta-role").textContent = `Rol: ${app.role === "gm" ? "Game Master" : "Jugador"}`;
   $("meta-user").textContent = app.username || "GM";
+  $("btn-combat-panel").classList.toggle("hidden", app.role !== "gm");
+  $("btn-combat-missiles").classList.toggle("hidden", app.role === "gm");
 }
 
 function formatSecs(ms) {
@@ -718,10 +735,196 @@ function renderMissiles(country) {
   }
 }
 
+// Aviso emergente de ciudad destruida, para todos menos para quien la ha destruido
+function notifyDestroyed(d) {
+  if (app.role !== "gm" && !app.countryId) return;
+  if (d.attackerId === app.countryId) return;
+  const mine = d.targetId === app.countryId;
+  const el = document.createElement("div");
+  el.className = `notice ${mine ? "notice-mine" : ""}`;
+  el.innerHTML = `
+    <div class="notice-icon">💥</div>
+    <div>
+      <strong>${mine ? "¡Habéis perdido una ciudad!" : "Ciudad destruida"}</strong>
+      <div>${QUOTAS[d.type].icon} ${esc(d.cityName)} <span class="muted">(${esc(d.targetName)})</span></div>
+      <div class="muted">${esc(d.attackerName)} gana ${d.points} ${d.points === 1 ? "punto" : "puntos"}</div>
+    </div>`;
+  $("notices").appendChild(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
+// View 7: sorteo y combate. El servidor decide cada paso; aquí solo se dibuja.
+function renderCombat() {
+  const { phase, countries, draw, drawn, combat, round } = app.state;
+  if (phase !== "draw" && phase !== "attack") return;
+  const list = Object.values(countries).sort((a, b) => a.order - b.order);
+
+  // Papeletas: tachadas las que ya han salido. La de esta ronda no se descubre hasta que paran las ruedas
+  const spinning = phase === "draw" && Date.now() + app.clockOffset < app.state.phaseEndsAt - 3500;
+  const attackOrder = phase === "attack" ? combat.order.map((id) => countries[id]) : list;
+  $("combat-teams").innerHTML = attackOrder
+    .map((c, i) => {
+      const current = phase === "attack" && combat.turn === i;
+      const done = phase === "attack" && combat.turn > i;
+      const tickets = c.tickets
+        .map((n) => {
+          const now = n === draw.number;
+          const cls = now ? (spinning ? "" : "ticket-now") : drawn.includes(n) ? "ticket-used" : "";
+          return `<span class="ticket ${cls}">${n}</span>`;
+        })
+        .join("");
+      return `
+      <div class="list-item ${current ? "combat-current" : ""} ${done ? "combat-done" : ""}">
+        <div>
+          <strong>${phase === "attack" ? `${i + 1}.º ` : ""}${esc(c.name)}</strong>${c.id === app.countryId ? '<span class="my-country-tag">TU PAÍS</span>' : ""}
+          <div class="tickets">${tickets}</div>
+        </div>
+        <span class="pill">${current ? "⚔️ Atacando" : done ? "✔ Hecho" : `${c.score} pts`}</span>
+      </div>`;
+    })
+    .join("");
+  $("combat-teams-title").textContent = phase === "draw" ? "Papeletas" : "Orden de Ataque";
+
+  const attacker = phase === "attack" && countries[combat.order[combat.turn]];
+  const reassigning = attacker && combat.step === "reassign";
+  const choosing = reassigning && attacker.id === app.countryId;
+
+  // El escenario solo se redibuja al cambiar de paso, para no cortar las animaciones
+  const key = `${round}-${phase}-${combat?.seq}`;
+  if (key !== app.stageKey) {
+    app.stageKey = key;
+    app.reassignTarget = null;
+    if (phase === "draw") stageDraw(draw, countries);
+    else stageCombat(combat, attacker, countries);
+  }
+
+  // Mapa: el país atacado o, si me toca reasignar, el rival que elija
+  let target = null;
+  if (choosing) {
+    const rivals = list.filter((c) => c !== attacker && livingCities(c));
+    if (!rivals.some((c) => c.id === app.reassignTarget)) {
+      app.reassignTarget = (rivals.find((c) => c.id === combat.shot.targetId) || rivals[0]).id;
+    }
+    target = countries[app.reassignTarget];
+    $("combat-rivals").innerHTML = rivals
+      .map((c) => `<button type="button" class="tab-btn ${c === target ? "active" : ""}" onclick="openReassign('${c.id}')">${esc(c.name)}</button>`)
+      .join("");
+  } else if (attacker && combat.shot) {
+    target = countries[combat.shot.targetId];
+  }
+  $("combat-rivals").classList.toggle("hidden", !choosing);
+  $("combat-map-card").classList.toggle("hidden", !target);
+  if (target) {
+    $("combat-map-title").textContent = choosing ? "Elige el nuevo objetivo" : `Ciudades de ${target.name}`;
+    const mine = countries[app.countryId];
+    renderIslandMap(target, "combat-map", {
+      selected: (city) => !choosing && city.id === combat.shot.cityId,
+      mark: (city) => mine?.marks[city.id],
+      badge: (city) => (city.defense ? `🛡️ ${city.defense}` : ""),
+      onCityClick: (city) => {
+        if (!choosing) return;
+        if (!city.alive) return showToast(`💥 ${city.name} ya está destruida.`);
+        sendWS({ action: "reassign_attack", countryId: app.countryId, targetCountryId: target.id, cityId: city.id });
+      },
+    });
+  }
+}
+
+window.openReassign = (countryId) => {
+  app.reassignTarget = countryId;
+  render();
+};
+
+// Ruedas tipo slots: giran y se paran una a una en el número de la papeleta
+function stageDraw(draw, countries) {
+  const digits = String(draw.number).padStart(2, "0").split("");
+  const key = app.stageKey;
+  $("combat-stage").innerHTML = `
+    <div class="slots">${digits.map(() => `<div class="slot">0</div>`).join("")}</div>
+    <div id="draw-result" class="stage-text">Girando las ruedas...</div>`;
+  const slots = [...document.querySelectorAll("#combat-stage .slot")];
+  const start = Date.now();
+  // Si se entra a mitad del sorteo, las ruedas se paran a la vez que las de los demás
+  const elapsed = Math.max(0, 8000 - (app.state.phaseEndsAt - (start + app.clockOffset)));
+  const spin = setInterval(() => {
+    if (app.stageKey !== key) return clearInterval(spin);
+    const t = Date.now() - start + elapsed;
+    slots.forEach((slot, i) => {
+      const stopped = t > 2500 + i * 1500;
+      slot.textContent = stopped ? digits[i] : Math.floor(Math.random() * 10);
+      slot.classList.toggle("slot-stopped", stopped);
+    });
+    if (t > 4500) {
+      clearInterval(spin);
+      $("draw-result").innerHTML = `🎟️ Sale el <strong>${draw.number}</strong>. Empieza <strong>${esc(countries[draw.countryId].name)}</strong>.`;
+      render();
+    }
+  }, 70);
+}
+
+function stageCombat(combat, attacker, countries) {
+  const { step, shot, stepMs } = combat;
+  const stage = $("combat-stage");
+  if (step === "done") {
+    stage.innerHTML = `<div class="stage-icon">🏁</div><div class="stage-text">Fin de los ataques de la ronda ${app.state.round}</div>`;
+    return;
+  }
+  const name = `<strong>${esc(attacker.name)}</strong>`;
+  if (step === "turn") {
+    stage.innerHTML = `<div class="stage-icon">⚔️</div><div class="stage-text">Turno de ${name}</div>`;
+    return;
+  }
+
+  const target = countries[shot.targetId];
+  const city = `<strong>${esc(shot.cityName)}</strong> <span class="muted">(${esc(target.name)})</span>`;
+  if (step === "reassign") {
+    stage.innerHTML = `
+      <div class="stage-icon">🔁</div>
+      <div class="stage-text">${city} ya está destruida.<br />${
+        attacker.id === app.countryId
+          ? `Elige en el mapa otra ciudad para ${shot.count === 1 ? "el misil que queda" : `los ${shot.count} misiles que quedan`}. Si no, irán al azar.`
+          : `${name} está eligiendo otro objetivo.`
+      }</div>`;
+  } else if (step === "launch") {
+    stage.innerHTML = `<div class="stage-icon stage-launch">🚀</div><div class="stage-text">${name} ataca ${city}</div>`;
+  } else if (step === "intercepted") {
+    stage.innerHTML = `<div class="stage-icon">🛡️</div><div class="stage-text">¡Misil interceptado! ${city} resiste.</div>`;
+  } else if (step === "destroyed") {
+    stage.innerHTML = `
+      <div class="stage-icon stage-boom">💥</div>
+      <div class="stage-text">${QUOTAS[shot.type].icon} ${city} destruida</div>
+      <div class="stage-points">
+        <span class="points-up">+${shot.points} ${esc(attacker.name)}</span>
+        <span class="points-down">−${shot.lost} ${esc(target.name)}</span>
+      </div>`;
+  } else if (step === "roll") {
+    // shot.spin (0 a 1) es el punto donde se para la ruleta: acierta si cae en la zona verde
+    const percent = Math.round(shot.chance * 100);
+    stage.innerHTML = `
+      <div class="wheel-box">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel" style="background:conic-gradient(var(--success) 0 ${percent}%, var(--danger) ${percent}% 100%)"></div>
+      </div>
+      <div class="stage-text">🛡️ ${city} se defiende<br />
+        <span class="points-up">${percent}% acierta</span> · <span class="points-down">${100 - percent}% falla</span>
+      </div>
+      <div id="roll-result" class="stage-text">&nbsp;</div>`;
+    const key = app.stageKey;
+    const spinMs = stepMs * 0.7;
+    stage.querySelector(".wheel").animate(
+      [{ transform: "rotate(0deg)" }, { transform: `rotate(${1440 - shot.spin * 360}deg)` }],
+      { duration: spinMs, easing: "cubic-bezier(0.15, 0.7, 0.2, 1)", fill: "forwards" }
+    );
+    setTimeout(() => {
+      if (app.stageKey === key) $("roll-result").innerHTML = shot.hit ? "✅ <strong>¡Acierta!</strong>" : "❌ <strong>Falla</strong>";
+    }, spinMs);
+  }
+}
+
 // Informe del último combate (jugadores y Game Master)
 function renderCombatReport() {
   const salvos = app.state.salvos || [];
-  const last = salvos[salvos.length - 1];
+  const last = salvos.findLast((salvo) => salvo.results.length);
   const html = last
     ? `<p class="muted">Ronda ${last.round}${last.round < app.state.round || app.state.phase !== "attack" ? " (última con ataques)" : ""}</p>` +
       last.results
@@ -729,7 +932,6 @@ function renderCombatReport() {
           const detail = [`${r.count} lanzados`];
           if (r.intercepted) detail.push(`${r.intercepted} interceptados`);
           if (r.defensesUsed) detail.push(`${r.defensesUsed} defensas gastadas`);
-          if (r.wasted) detail.push(`${r.wasted} sobre ciudad ya destruida`);
           const mine = app.countryId && (r.targetId === app.countryId || r.attackerId === app.countryId);
           return `
         <div class="list-item ${mine ? "my-country" : ""}">
@@ -744,6 +946,7 @@ function renderCombatReport() {
     : `<p class="muted">Todavía no ha habido ataques.</p>`;
   $("player-combat-report").innerHTML = html;
   $("gm-combat-report").innerHTML = html;
+  $("combat-report").innerHTML = html;
 }
 
 function render() {
@@ -874,6 +1077,7 @@ function render() {
   $("gm-countries-list").innerHTML = buildStatusHTML(false);
 
   renderCombatReport();
+  renderCombat();
 
   // Panel GM: misiles y respuestas recibidas
   if (app.role === "gm") {
@@ -892,6 +1096,13 @@ function render() {
           })
           .join("")
       : `<p class="muted">Aún no hay países.</p>`;
+    const forming = app.state.phase === "teams";
+    $("gm-ballots-field").classList.toggle("hidden", !forming);
+    if (document.activeElement !== $("gm-ballots")) $("gm-ballots").value = app.state.ballots;
+    $("gm-ballots-total").textContent = countries.length
+      ? `${app.state.ballots} papeletas × ${countries.length} equipos = ${app.state.ballots * countries.length} rondas`
+      : "Las rondas serán las papeletas por el número de equipos.";
+    $("btn-gm-combat").classList.toggle("hidden", !["draw", "attack"].includes(app.state.phase));
     const canAsk = app.state.phase === "question";
     $("gm-question-input").disabled = !canAsk;
     $("btn-gm-ask").disabled = !canAsk;
@@ -939,7 +1150,10 @@ window.gradeAnswer = (countryId, status) => {
 
 // Cuenta atrás de la fase
 setInterval(() => {
-  const endsAt = app.state?.phaseEndsAt;
+  // En el sorteo y el combate los pasos son cortos: solo se cuenta lo que hay que esperar o decidir
+  const { phase, combat } = app.state || {};
+  const silent = phase === "draw" || (phase === "attack" && !["reassign", "done"].includes(combat.step));
+  const endsAt = silent ? null : app.state?.phaseEndsAt;
   $("phase-timer").classList.toggle("hidden", !endsAt);
   if (!endsAt) return;
   const remaining = endsAt - (Date.now() + app.clockOffset);
@@ -1082,6 +1296,10 @@ $("attack-target").addEventListener("change", (e) => {
 });
 
 $("btn-gm-advance").addEventListener("click", () => sendWS({ action: "gm_advance" }));
+$("gm-ballots").addEventListener("change", (e) => sendWS({ action: "gm_set_ballots", count: Number(e.target.value) }));
+$("btn-gm-combat").addEventListener("click", () => showView("view-combat"));
+$("btn-combat-panel").addEventListener("click", () => showView("view-gm"));
+$("btn-combat-missiles").addEventListener("click", () => showView("view-missiles"));
 $("btn-phase-ready").addEventListener("click", () => {
   const c = app.state.countries[app.countryId];
   sendWS({ action: "phase_ready", countryId: c.id, ready: !c.phaseReady });

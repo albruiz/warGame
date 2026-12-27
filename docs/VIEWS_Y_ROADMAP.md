@@ -66,13 +66,19 @@ Para soportar salas por código, edición simultánea de ciudades en tiempo real
 - **Misiles:** cada país empieza con **25**. Por cada respuesta que el GM marca como acertada recibe tantos como **ciudades industriales vivas** tenga.
 - **Reparto:** cada misil sin asignar se guarda como defensa en una ciudad propia o se apunta a una ciudad enemiga (banca de ataque).
 - **Probabilidad de defensa** según las ciudades tecnológicas vivas: 3 → **80%**, 2 → **70%**, 1 → **50%**, 0 → **25%**. Contra cada misil salen defensas hasta que una acierte o se acaben.
-- **Lanzamiento (comportamiento actual, provisional):** al acabar la fase de decisión salen a la vez los ataques de todos los países. Se sustituirá por ataques por turnos, según la fase 12 del flujo de juego.
 
 ### View 6: Inteligencia
 - Muestra lo que el país sabe de cada rival: mapa con los tipos conocidos y lista de ciudades descubiertas.
 - En la fase de espionaje, los países que han acertado eligen aquí una ciudad de cada rival.
 - Tiene las notas del equipo sobre cada país y permite apuntar a mano el tipo de una ciudad (✏️), sin confundirlo con lo espiado.
 - Es la pantalla del debate y se puede consultar en cualquier momento desde Misiles.
+
+### View 7: Sala de Guerra (Sorteo y Combate)
+- La ven los jugadores y el GM, que puede volver a su panel.
+- **Escenario:** ruedas del sorteo y cada paso del combate (lanzamiento, ruleta de defensa, resultado y puntos).
+- **Orden de ataque:** países con sus papeletas; las que ya han salido, tachadas.
+- **Mapa** del país atacado. Al reasignar, el atacante elige aquí el nuevo objetivo.
+- **Informe de combate** de la ronda.
 
 ### Herramienta de Desarrollo: Partida Simulada (no va en el producto final)
 - Botón **"Lanzar partida simulada"** en la pantalla principal: crea una partida con 4 equipos de 2 o 3 jugadores y una barra superior para cambiar entre las pantallas del GM y de cada jugador, y para saltar fases.
@@ -83,12 +89,13 @@ Para soportar salas por código, edición simultánea de ciudades en tiempo real
 
 ## 3. Lista de Pendientes
 
-### 🎮 Fases del Juego (en este orden)
-Detalle de cada una en [FLUJO_DE_JUEGO.md](FLUJO_DE_JUEGO.md). Resolver antes las dudas de su sección 6 que afecten a la fase.
-
-- [ ] **Papeletas y sorteo** (fase 11): cantidad elegida por el GM y ruedas tipo slots.
-- [ ] **Ataques por turnos** (fase 12): ruleta de defensa, reasignación en 15 s y avisos de ciudades destruidas.
-- [ ] **Animaciones de combate.**
+### 🎨 Parte Visual (en curso)
+El autor dio por buena la funcionalidad el 2026-12-27. Lo siguiente es el diseño.
+- [ ] **Animaciones de combate** (sección 3 del [flujo de juego](FLUJO_DE_JUEGO.md)). Decidir antes el motor del mapa.
+- [ ] **Diseño de las ruedas del sorteo y de la ruleta de defensa.**
+- [ ] **Símbolo del aviso de espionaje.**
+- [ ] **Pantalla de victoria:** ahora el ganador solo sale en una línea arriba.
+- [ ] **Puntos perdidos:** no mostrar «−0» cuando el país atacado no tenía puntos.
 
 ### 🗺️ Mapa
 - [ ] **Definición final del motor gráfico del mapa** (Voronoi SVG vs. Blender/Three.js).
@@ -107,7 +114,12 @@ Detalle de cada una en [FLUJO_DE_JUEGO.md](FLUJO_DE_JUEGO.md). Resolver antes la
 - [x] El portavoz valida a quien se une con la partida empezada.
 - [x] Recuperación de la sesión al recargar o perder la conexión.
 - [x] Validación con contador de 15 s.
+- [x] Papeletas y sorteo del orden de ataque.
+- [x] Ataques por turnos con ruleta de defensa, reasignación en 15 s y avisos de ciudades destruidas.
 - [x] Partida simulada para desarrollo, con botón para saltar fases.
 
 ### 🧹 Antes de Publicar el Producto Final
+- [ ] **Probar con gente real** y varios dispositivos.
+- [ ] **Revisar el juego en móvil.**
+- [ ] **Desplegar en Cloudflare.**
 - [ ] **Retirar la partida simulada** (`public/dev.js` y su bloque en `public/app.js`).

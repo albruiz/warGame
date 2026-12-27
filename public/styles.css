@@ -170,3 +170,35 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .modal-card { max-width: 440px; width: 100%; background: #111827; border: 1px solid var(--warning); border-radius: 16px; padding: 1.5rem; display: flex; flex-direction: column; gap: 0.9rem; }
 
 .toast { position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 60; padding: 0.8rem 1.15rem; border-radius: 10px; background: #1e293b; border: 1px solid var(--primary); color: #fff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4); }
+
+/* Sorteo y combate */
+.combat-stage { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; text-align: center; }
+.stage-icon { font-size: 4rem; line-height: 1; }
+.stage-text { font-size: 1.15rem; line-height: 1.5; }
+.stage-launch { animation: stage-launch 0.6s ease-out; }
+.stage-boom { animation: stage-boom 0.45s ease-out; }
+@keyframes stage-launch { from { transform: translate(-90px, 60px); opacity: 0; } }
+@keyframes stage-boom { from { transform: scale(0.2); } 60% { transform: scale(1.35); } }
+.stage-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; font-size: 1.2rem; font-weight: 800; }
+.points-up { color: #6ee7b7; }
+.points-down { color: #fca5a5; }
+.slots { display: flex; gap: 0.6rem; }
+.slot { width: 82px; height: 108px; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--border); background: #060a16; font-size: 4rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.slot-stopped { color: #facc15; border-color: #facc15; }
+.wheel-box { position: relative; width: 150px; }
+.wheel { width: 150px; height: 150px; border-radius: 50%; border: 4px solid #0b1020; box-shadow: 0 0 0 2px var(--border); }
+.wheel-pointer { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 1; font-size: 1.4rem; line-height: 1; text-shadow: 0 2px 4px #000; }
+.combat-teams { max-height: none; }
+.combat-current { border-color: var(--warning); background: rgba(245, 158, 11, 0.14); }
+.combat-done { opacity: 0.6; }
+.tickets { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+.ticket { min-width: 30px; padding: 0.15rem 0.4rem; border-radius: 6px; border: 1px solid var(--border); text-align: center; font-size: 0.85rem; font-weight: 700; }
+.ticket-used { text-decoration: line-through; opacity: 0.4; }
+.ticket-now { background: #facc15; border-color: #facc15; color: #1c1917; }
+#combat-map-card:not(.hidden) + .card-report { margin-top: 1.25rem; }
+.notices { position: fixed; right: 1.25rem; bottom: 5rem; z-index: 58; display: flex; flex-direction: column; gap: 0.6rem; width: min(320px, calc(100vw - 2.5rem)); pointer-events: none; }
+.notice { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 1rem; border-radius: 8px; background: #111827; border-left: 4px solid var(--warning); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); animation: notice-in 0.3s ease-out; }
+.notice-mine { border-left-color: var(--danger); background: #2a1215; }
+.notice-icon { font-size: 1.8rem; }
+@keyframes notice-in { from { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { .stage-launch, .stage-boom, .notice { animation: none; } }

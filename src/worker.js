@@ -27,6 +27,18 @@ const PHASE_SECONDS = {
   spying: 45,
   debate: 300,
   decision: 60,
+  draw: 8,
+};
+
+// Segundos de cada paso del combate (ver stepCombat)
+const COMBAT_SECONDS = {
+  turn: 2.5,
+  launch: 1.2,
+  roll: 2,
+  intercepted: 1.5,
+  destroyed: 2.5,
+  reassign: 15,
+  done: 15,
 };
 
 // Fases que el GM puede dar por terminadas con su botón
@@ -53,6 +65,10 @@ function normalizeState(state) {
   state.salvos ??= [];
   state.round ??= 1;
   state.sessions ??= {};
+  state.drawn ??= [];
+  state.draw ??= null;
+  if (state.phase === "attack" && !state.combat) state.combat = { order: [], turn: 0, seq: 0, step: "done" };
+  state.combat ??= null;
   state.ballots ??= BALLOTS_PER_TEAM;
   state.phaseEndsAt ??= null;
   if (state.phase === "setup") state.phase = "cities";
@@ -66,6 +82,7 @@ function normalizeState(state) {
     country.notes ??= [];
     country.marks ??= {};
     country.joinRequests ??= [];
+    country.tickets ??= [];
     country.order ??= Object.keys(state.countries).indexOf(country.id) + 1;
     for (const city of country.cities) {
       city.alive ??= true;
@@ -73,7 +90,25 @@ function normalizeState(state) {
       city.defenseNew ??= 0;
     }
   }
+  if (state.phase !== "teams" && Object.values(state.countries).every((c) => !c.tickets.length)) dealTickets(state);
   return state;
+}
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+// Reparte entre los países los números del 1 al total de rondas
+function dealTickets(state) {
+  const countries = Object.values(state.countries);
+  const numbers = shuffle(Array.from({ length: state.ballots * countries.length }, (_, i) => i + 1));
+  countries.forEach((c, i) => {
+    c.tickets = numbers.slice(i * state.ballots, (i + 1) * state.ballots).sort((a, b) => a - b);
+  });
 }
 
 const RANDOM_CITY_POOL = [
@@ -110,7 +145,7 @@ function viewFor(state, who) {
   }
 
   const mine = state.countries[who.countryId];
-  const noticePhase = ["decision", "attack", "finished"].includes(state.phase);
+  const noticePhase = ["decision", "draw", "attack", "finished"].includes(state.phase);
 
   const countries = {};
   for (const c of Object.values(state.countries)) {
@@ -137,6 +172,7 @@ function viewFor(state, who) {
       score: c.score,
       ready: c.ready,
       phaseReady: c.phaseReady,
+      tickets: c.tickets,
       cities: c.cities.map((city) => {
         const seen = { id: city.id, name: city.name, zoneIndex: city.zoneIndex, alive: city.alive };
         // Al caer una ciudad, sus puntos ya delatan el tipo a todo el mundo
@@ -178,12 +214,15 @@ export class GameRoom extends DurableObject {
       this.stateData = {
         matchCode: "",
         // teams → cities → initial_missiles → (question → answer → grading → spying →
-        // debate → decision → attack), que se repite cada ronda → finished
+        // debate → decision → draw → attack), que se repite cada ronda → finished
         phase: "teams",
         phaseEndsAt: null,
         sessions: {}, // claves para recuperar la sesión: { key: { countryId, username } }
         round: 1,
-        ballots: BALLOTS_PER_TEAM,
+        ballots: BALLOTS_PER_TEAM, // papeletas por equipo
+        drawn: [], // números que ya han salido
+        draw: null, // sorteo de esta ronda: { number, countryId }
+        combat: null, // combate en curso, ver startCombat
         dev: false, // partida creada en local: permite saltar fases
         countries: {},
         countdown60Triggered: false,
@@ -323,6 +362,7 @@ export class GameRoom extends DurableObject {
           spyPicks: {}, // elección de esta ronda: { countryId: cityId }
           notes: [], // { id, countryId, author, text, round }
           marks: {}, // tipos apuntados a mano, pueden ser falsos: { cityId: tipo }
+          tickets: [], // papeletas: números del sorteo
           joinRequests: [], // esperan al portavoz: { id, username }
           attacks: [], // banca de ataque: { countryId, cityId, count }
         };
@@ -567,6 +607,9 @@ export class GameRoom extends DurableObject {
 
       case "gm_advance": {
         if (!GM_ADVANCE_PHASES.includes(state.phase)) return sendError("Esta fase no se puede terminar a mano.");
+        if (state.phase === "attack" && state.combat.step !== "done") {
+          return sendError("El combate no ha terminado.");
+        }
         if (state.phase === "teams" && Object.keys(state.countries).length < 2) {
           return sendError("Hacen falta al menos 2 países para empezar.");
         }
@@ -582,10 +625,44 @@ export class GameRoom extends DurableObject {
         break;
       }
 
+      case "gm_set_ballots": {
+        const { count } = data;
+        if (state.phase !== "teams") return sendError("Las papeletas ya se han repartido.");
+        if (!Number.isInteger(count) || count < 1 || count > 10) return sendError("Elige entre 1 y 10 papeletas.");
+        state.ballots = count;
+        await this.saveState();
+        await this.broadcastState();
+        break;
+      }
+
+      // El atacante elige a dónde van los misiles que se han quedado sin objetivo
+      case "reassign_attack": {
+        const { countryId, targetCountryId, cityId } = data;
+        const { combat } = state;
+        if (state.phase !== "attack" || combat.step !== "reassign" || combat.order[combat.turn] !== countryId) {
+          return sendError("Ahora no tienes misiles que reasignar.");
+        }
+        const target = state.countries[targetCountryId];
+        if (!target || targetCountryId === countryId) return sendError("Elige una ciudad de otro país.");
+        const city = target.cities.find((c) => c.id === cityId);
+        if (!city?.alive) return sendError("Esa ciudad ya está destruida.");
+        const attacker = state.countries[countryId];
+        const { count } = attacker.attacks.shift();
+        this.addAttack(attacker, targetCountryId, cityId, count, true);
+        await this.nextShot(state);
+        await this.saveState();
+        await this.broadcastState();
+        break;
+      }
+
       // Solo en partidas creadas en local
       case "dev_skip_phase": {
         if (!state.dev) return sendError("Acción no disponible.");
-        await this.advancePhase(state);
+        if (state.phase === "attack" && state.combat.step !== "done") {
+          while (state.combat.step !== "done") await this.stepCombat(state);
+        } else {
+          await this.advancePhase(state);
+        }
         await this.saveState();
         await this.broadcastState();
         break;
@@ -824,6 +901,7 @@ export class GameRoom extends DurableObject {
 
     switch (state.phase) {
       case "teams":
+        dealTickets(state);
         return this.setPhase(state, "cities");
 
       case "cities":
@@ -870,13 +948,18 @@ export class GameRoom extends DurableObject {
 
       case "decision":
         for (const c of countries) this.spreadToDefense(c);
-        // PROVISIONAL: todos atacan a la vez. Falta el sorteo y los ataques por turnos (fases 11 y 12)
-        this.resolveAttacks(state);
-        return this.setPhase(state, "attack");
+        this.drawTicket(state);
+        return this.setPhase(state, "draw");
+
+      case "draw":
+        await this.setPhase(state, "attack");
+        return this.startCombat(state);
 
       case "attack":
         if (state.round >= state.ballots * countries.length) return this.setPhase(state, "finished");
         state.round++;
+        state.combat = null;
+        state.draw = null;
         return this.setPhase(state, "question");
     }
   }
@@ -897,69 +980,195 @@ export class GameRoom extends DurableObject {
     }
   }
 
-  // Ejecuta a la vez todos los ataques. Contra cada misil salen defensas de la ciudad, una a una,
-  // hasta que una lo pare (según la probabilidad del país al empezar el lanzamiento) o se acaben.
-  // Toda defensa que sale se gasta. Si ninguna lo para, la ciudad queda destruida.
-  resolveAttacks(state) {
-    const countries = Object.values(state.countries);
-    const chance = {};
-    for (const c of countries) chance[c.id] = DEFENSE_CHANCE[aliveCount(c, "tecnologicas")];
-
-    const orders = countries.flatMap((attacker) => attacker.attacks.map((a) => ({ attacker, ...a })));
-    if (!orders.length) return;
-    const results = orders.map((o) => {
-      const target = state.countries[o.countryId];
-      const city = target.cities.find((c) => c.id === o.cityId);
-      return {
-        attackerId: o.attacker.id,
-        attackerName: o.attacker.name,
-        targetId: target.id,
-        targetName: target.name,
-        cityId: city.id,
-        cityName: city.name,
-        count: o.count,
-        intercepted: 0,
-        defensesUsed: 0,
-        destroyed: false, // true para el país cuyo misil destruyó la ciudad
-        wasted: 0, // llegaron con la ciudad ya destruida
-      };
-    });
-
-    // Orden de llegada al azar, para que ningún país tenga ventaja
-    const missiles = results.flatMap((res) => Array(res.count).fill(res));
-    for (let i = missiles.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [missiles[i], missiles[j]] = [missiles[j], missiles[i]];
-    }
-
-    for (const res of missiles) {
-      const city = state.countries[res.targetId].cities.find((c) => c.id === res.cityId);
-      if (!city.alive) {
-        res.wasted++;
-        continue;
-      }
-      let stopped = false;
-      while (!stopped && city.defense > 0) {
-        city.defense--;
-        res.defensesUsed++;
-        stopped = Math.random() < chance[res.targetId];
-      }
-      if (stopped) {
-        res.intercepted++;
-        continue;
-      }
-      city.alive = false;
-      res.destroyed = true;
-      state.countries[res.attackerId].score += CITY_POINTS[city.type];
-      const target = state.countries[res.targetId];
-      target.score = Math.max(0, target.score - CITY_POINTS[city.type]);
-    }
-
-    for (const c of countries) c.attacks = [];
-    state.salvos.push({ round: state.round, results });
+  // Saca una papeleta que no haya salido antes
+  drawTicket(state) {
+    const pending = Object.values(state.countries).flatMap((c) =>
+      c.tickets.filter((n) => !state.drawn.includes(n)).map((number) => ({ number, countryId: c.id }))
+    );
+    state.draw = pending[Math.floor(Math.random() * pending.length)];
+    state.drawn.push(state.draw.number);
   }
 
-  // Al completar las 25 ciudades el país queda Listo sin pulsar el botón.
+  // --- Combate ---
+  // Los países atacan de uno en uno: primero el del sorteo y después por orden de llegada, dando
+  // la vuelta. El combate avanza por pasos, cada uno con su tiempo (COMBAT_SECONDS):
+  //   turn → launch → (roll…) → intercepted | destroyed → launch … → turn … → done
+  // y "reassign" cuando el objetivo de los misiles que quedan ya está destruido.
+  async startCombat(state) {
+    const byOrder = Object.values(state.countries).sort((a, b) => a.order - b.order);
+    const first = byOrder.findIndex((c) => c.id === state.draw.countryId);
+    state.combat = {
+      order: [...byOrder.slice(first), ...byOrder.slice(0, first)].map((c) => c.id),
+      turn: -1,
+      seq: 0, // cambia en cada paso, para que el cliente sepa cuándo animar
+      step: null,
+      stepMs: 0,
+      pace: 0, // pasos seguidos en este turno: cuantos más, más rápido
+      shot: null, // misil en vuelo: { targetId, cityId, cityName, chance, hit, spin }
+    };
+    state.salvos.push({ round: state.round, results: [] });
+    await this.nextTurn(state);
+  }
+
+  async setStep(state, step) {
+    const { combat } = state;
+    let seconds = COMBAT_SECONDS[step];
+    if (["launch", "roll", "intercepted"].includes(step)) {
+      combat.pace++;
+      seconds *= combat.pace <= 9 ? 1 : combat.pace <= 30 ? 0.6 : 0.35;
+    }
+    combat.step = step;
+    combat.stepMs = seconds * 1000;
+    combat.seq++;
+    await this.setTimer(state, seconds);
+  }
+
+  async nextTurn(state) {
+    const { combat } = state;
+    combat.turn++;
+    combat.pace = 0;
+    combat.shot = null;
+    await this.setStep(state, combat.turn < combat.order.length ? "turn" : "done");
+  }
+
+  // Lanza el siguiente misil del país que ataca, o pasa el turno si no le quedan
+  async nextShot(state) {
+    const { combat } = state;
+    const attacker = state.countries[combat.order[combat.turn]];
+    const order = attacker.attacks[0];
+    if (!order) return this.nextTurn(state);
+
+    const target = state.countries[order.countryId];
+    const city = target.cities.find((c) => c.id === order.cityId);
+    if (!city.alive) {
+      const anyLeft = Object.values(state.countries).some((c) => c !== attacker && c.cities.some((ct) => ct.alive));
+      if (anyLeft) {
+        combat.shot = { targetId: target.id, cityId: city.id, cityName: city.name, count: order.count };
+        return this.setStep(state, "reassign");
+      }
+      attacker.attacks = []; // no queda nadie a quien atacar
+      return this.nextTurn(state);
+    }
+
+    order.count--;
+    if (order.count === 0) attacker.attacks.shift();
+    combat.shot = { targetId: target.id, cityId: city.id, cityName: city.name, chance: null, hit: null, spin: 0 };
+    this.shotReport(state).count++;
+    return this.setStep(state, "launch");
+  }
+
+  // Línea del informe de combate para el atacante y la ciudad del misil actual
+  shotReport(state) {
+    const { combat } = state;
+    const { results } = state.salvos.at(-1);
+    const attacker = state.countries[combat.order[combat.turn]];
+    const { targetId, cityId, cityName } = combat.shot;
+    let line = results.find((r) => r.attackerId === attacker.id && r.cityId === cityId);
+    if (!line) {
+      line = {
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        targetId,
+        targetName: state.countries[targetId].name,
+        cityId,
+        cityName,
+        count: 0,
+        intercepted: 0,
+        defensesUsed: 0,
+        destroyed: false,
+      };
+      results.push(line);
+    }
+    return line;
+  }
+
+  // Cierra el paso actual y abre el siguiente. Devuelve la ciudad destruida, si la hay.
+  async stepCombat(state) {
+    const { combat } = state;
+    const { shot } = combat;
+
+    switch (combat.step) {
+      case "turn":
+      case "intercepted":
+      case "destroyed":
+        await this.nextShot(state);
+        return null;
+
+      case "launch":
+      case "roll": {
+        const target = state.countries[shot.targetId];
+        const city = target.cities.find((c) => c.id === shot.cityId);
+        if (combat.step === "roll" && shot.hit) {
+          this.shotReport(state).intercepted++;
+          await this.setStep(state, "intercepted");
+          return null;
+        }
+        // Sale el siguiente misil de defensa. Se gasta acierte o falle
+        if (city.defense > 0) {
+          city.defense--;
+          this.shotReport(state).defensesUsed++;
+          shot.chance = DEFENSE_CHANCE[aliveCount(target, "tecnologicas")];
+          shot.spin = Math.random(); // dónde se para la ruleta: acierta si cae por debajo de chance
+          shot.hit = shot.spin < shot.chance;
+          await this.setStep(state, "roll");
+          return null;
+        }
+        return this.destroyCity(state, target, city);
+      }
+
+      case "reassign":
+        this.reassignRandomly(state);
+        await this.nextShot(state);
+        return null;
+
+      default:
+        return null;
+    }
+  }
+
+  async destroyCity(state, target, city) {
+    const attacker = state.countries[state.combat.order[state.combat.turn]];
+    const points = CITY_POINTS[city.type];
+    const lost = Math.min(points, target.score); // la puntuación no baja de 0
+    city.alive = false;
+    attacker.score += points;
+    target.score -= lost;
+    this.shotReport(state).destroyed = true;
+    Object.assign(state.combat.shot, { type: city.type, points, lost });
+    await this.setStep(state, "destroyed");
+    return {
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      targetId: target.id,
+      targetName: target.name,
+      cityName: city.name,
+      type: city.type,
+      points,
+    };
+  }
+
+  addAttack(attacker, countryId, cityId, count, first = false) {
+    const order = attacker.attacks.find((a) => a.cityId === cityId);
+    if (order) order.count += count;
+    else if (first) attacker.attacks.unshift({ countryId, cityId, count });
+    else attacker.attacks.push({ countryId, cityId, count });
+  }
+
+  // Se agotan los 15 s: cada misil va a una ciudad viva al azar del mismo país o, si no le
+  // quedan, de los demás rivales
+  reassignRandomly(state) {
+    const attacker = state.countries[state.combat.order[state.combat.turn]];
+    const { countryId, count } = attacker.attacks.shift();
+    const alive = (c) => c.cities.filter((ct) => ct.alive).map((ct) => ({ countryId: c.id, cityId: ct.id }));
+    let options = alive(state.countries[countryId]);
+    if (!options.length) options = Object.values(state.countries).filter((c) => c !== attacker).flatMap(alive);
+    for (let i = 0; i < count; i++) {
+      const pick = options[Math.floor(Math.random() * options.length)];
+      this.addAttack(attacker, pick.countryId, pick.cityId, 1);
+    }
+  }
+
+  // Al completar las 25 ciudades el país queda  // Al completar las 25 ciudades el país queda Listo sin pulsar el botón.
   // Los cupos por tipo ya se validan al añadir, así que 25 ciudades implica cupos exactos.
   async commitCityChange(country) {
     if (country.cities.length === TOTAL_CITIES) {
@@ -1035,9 +1244,15 @@ export class GameRoom extends DurableObject {
     const state = await this.loadState();
     // Una alarma retrasada de una fase anterior no debe adelantar la actual
     if (!state.phaseEndsAt || state.phase === "grading" || Date.now() < state.phaseEndsAt - 100) return;
-    await this.advancePhase(state);
+    let extra = {};
+    if (state.phase === "attack" && state.combat.step !== "done") {
+      const destroyed = await this.stepCombat(state);
+      if (destroyed) extra = { event: "city_destroyed", destroyed };
+    } else {
+      await this.advancePhase(state);
+    }
     await this.saveState();
-    await this.broadcastState();
+    await this.broadcastState(extra);
   }
 }
 
